@@ -1,7 +1,7 @@
 """Client for notebooks/retrieval/query-encoder-server.ipynb (query text -> vectors).
 
 The server runs the SigLIP 2 / BEiT-3 text encoders on Colab or Kaggle; every response
-carries the model revisions, which must match the index manifest like a vectors file does.
+carries the model revisions, which must match the index manifest.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from multimedia_video_rag.retrieval.query_vectors import VISUAL_MODULES
+from multimedia_video_rag.retrieval.system import MODULES as VISUAL_MODULES
 
 SERVER_VERSION = 1
 

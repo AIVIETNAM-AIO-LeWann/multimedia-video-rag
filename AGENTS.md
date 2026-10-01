@@ -4,11 +4,10 @@
 
 Dự án nghiên cứu **text-to-video moment retrieval** trên dữ liệu AIC 2026, chỉ dựa trên
 hai image embedding **SigLIP 2** và **BEiT-3** trích từ keyframe. Câu truy vấn là tiếng
-Anh. Caption BLIP-2 chỉ được hiển thị cạnh kết quả, không tham gia chấm điểm.
-OCR, ASR và object detection nằm ngoài phạm vi.
+Anh. Caption, OCR, ASR và object detection nằm ngoài phạm vi.
 
-Package `src/multimedia_video_rag/retrieval` là mã thử nghiệm để dựng index, chạy
-baseline và so sánh phương pháp. Không mô tả một backend, vector database, fusion
+Package `src/multimedia_video_rag/retrieval` là mã thử nghiệm để dựng index và tìm
+kiếm. Không mô tả một backend, vector database, fusion
 strategy hay serving architecture là quyết định đã chốt nếu chưa có đánh giá riêng.
 
 ## Quy tắc

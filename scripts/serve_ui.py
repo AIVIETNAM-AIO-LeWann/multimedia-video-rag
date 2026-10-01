@@ -2,8 +2,7 @@
 
 Query text is encoded by notebooks/retrieval/query-encoder-server.ipynb running on
 Colab/Kaggle (``--encoder-url``; key in the ``ENCODER_KEY`` environment variable). Without
-a server, queries listed in ``--queries`` can still be searched when their vectors are in
-``--query-vectors`` (ids ``<id>`` or ``<id>#full``).
+a server the UI still opens, but searches are refused.
 
 Images are read from ``data/hf/keyframe`` (scripts/download_keyframes.py). Answers marked in
 the UI are appended to ``--labels`` as CSV.
@@ -27,11 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-import numpy as np
-import pandas as pd
-
 from multimedia_video_rag.retrieval.keyframe_images import KeyframeImages
-from multimedia_video_rag.retrieval.query_vectors import load_query_vectors
 from multimedia_video_rag.retrieval.remote_encoder import RemoteEncoder, RemoteEncoderError
 from multimedia_video_rag.retrieval.search import RetrievalIndex
 from multimedia_video_rag.retrieval.system import (
@@ -44,7 +39,6 @@ from multimedia_video_rag.retrieval.system import (
 PAGE = Path(__file__).resolve().parents[1] / "src/multimedia_video_rag/retrieval/ui.html"
 LABEL_FIELDS = [
     "labeled_at",
-    "query_id",
     "query_en",
     "video_id",
     "frame_uid",
@@ -61,18 +55,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--index", type=Path, default=Path("indexes/dev"))
     parser.add_argument("--keyframes", type=Path, default=Path("data/hf/keyframe"))
     parser.add_argument("--encoder-url", help="URL printed by query-encoder-server.ipynb")
-    parser.add_argument(
-        "--queries",
-        type=Path,
-        default=Path("artifacts/eval/aic2026-visual-queries.csv"),
-        help="CSV with query_id, query_en (listed in the UI; optional)",
-    )
-    parser.add_argument(
-        "--query-vectors",
-        type=Path,
-        default=Path("artifacts/eval/encode/aic2026-query_vectors.npz"),
-        help="Pre-encoded vectors used when the encoder server is off (optional)",
-    )
     parser.add_argument(
         "--matrix-cache",
         type=Path,
@@ -109,35 +91,6 @@ class App:
                 self.encoder_status = f"online ({meta['device']})"
             except RemoteEncoderError as error:
                 self.encoder_status = f"error: {error}"
-        self.queries: list[dict[str, str]] = []
-        if args.queries and args.queries.is_file():
-            table = pd.read_csv(
-                args.queries, dtype=str, keep_default_na=False, encoding="utf-8-sig"
-            )
-            if "original_vi" not in table.columns:
-                table["original_vi"] = ""
-            # original_vi is shown to the user only; search always encodes query_en.
-            self.queries = [
-                {
-                    "query_id": row.query_id,
-                    "query_en": row.query_en,
-                    "original_vi": row.original_vi,
-                }
-                for row in table.itertuples()
-                if row.query_en.strip()
-            ]
-        # query_id -> (encoded English text, vectors); ``<id>#full`` also answers ``<id>``.
-        self.stored: dict[str, tuple[str, dict[str, np.ndarray]]] = {}
-        if args.query_vectors and args.query_vectors.is_file():
-            loaded = load_query_vectors(args.query_vectors, self.index.manifest)
-            for position, query in enumerate(loaded.queries):
-                vectors = {m: matrix[position] for m, matrix in loaded.vectors.items()}
-                if set(vectors) == {"siglip", "beit3"} and all(
-                    not np.isnan(v).any() for v in vectors.values()
-                ):
-                    entry = (" ".join(query.text_en.split()), vectors)
-                    self.stored[query.query_id] = entry
-                    self.stored.setdefault(query.query_id.removesuffix("#full"), entry)
 
     def info(self) -> dict:
         downloaded = sum(1 for _ in self.args.keyframes.glob("data/*/*/keyframes.tar"))
@@ -147,26 +100,7 @@ class App:
             "images_downloaded": downloaded,
             "encoder": self.encoder_status,
             "fusions": list(FUSIONS),
-            "queries": [
-                {
-                    **query,
-                    "stored": self.stored.get(query["query_id"], ("",))[0]
-                    == " ".join(query["query_en"].split()),
-                }
-                for query in self.queries
-            ],
         }
-
-    def vectors_for(self, text: str, query_id: str) -> tuple[dict[str, np.ndarray], str]:
-        stored = self.stored.get(query_id)
-        if self.encoder is None and stored and stored[0] == " ".join(text.split()):
-            return stored[1], "stored"
-        if self.encoder is None:
-            raise RemoteEncoderError(
-                "No encoder server (--encoder-url); only unedited listed queries with "
-                "stored vectors can be searched"
-            )
-        return self.encoder.encode(text), "server"
 
     def rows_payload(self, rows: list[int]) -> list[dict]:
         with self.lock:
@@ -179,7 +113,6 @@ class App:
                 "time": round(float(item.timestamp_sec), 2),
                 "clock": clock(item.timestamp_sec),
                 "shot": int(item.shot_id),
-                "caption": item.caption_en,
                 "image": self.images.available(item.video_id, item.level),
             }
             for row, item in zip(rows, info.itertuples(), strict=True)
@@ -191,7 +124,9 @@ class App:
         weight = float(body.get("weight_siglip", 0.5))
         limit = max(1, min(int(body.get("limit", 100)), 500))
         started = time.perf_counter()
-        vectors, source = self.vectors_for(text, str(body.get("query_id", "")))
+        if self.encoder is None:
+            raise RemoteEncoderError("No encoder server: start the UI with --encoder-url")
+        vectors = self.encoder.encode(text)
         encoded = time.perf_counter()
         with self.lock:
             results = dual_encoder_search(
@@ -209,7 +144,6 @@ class App:
             item.update(score=result.score, similarity=result.similarity, rank=result.rank)
         return {
             "results": items,
-            "vector_source": source,
             "encode_ms": round((encoded - started) * 1000),
             "search_ms": round((searched - encoded) * 1000),
         }
@@ -223,7 +157,6 @@ class App:
         info = self.index.frames.iloc[row]
         record = {
             "labeled_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "query_id": str(body.get("query_id", "")),
             "query_en": str(body.get("query", "")),
             "video_id": info.video_id,
             "frame_uid": info.frame_uid,
@@ -309,8 +242,7 @@ def main() -> int:
     info = app.info()
     print(
         f"Index: {info['videos']} videos, {info['frames']} keyframes | images for "
-        f"{info['images_downloaded']} videos | encoder: {info['encoder']} | "
-        f"stored query vectors: {len(app.stored)}",
+        f"{info['images_downloaded']} videos | encoder: {info['encoder']}",
         flush=True,
     )
     server = ThreadingHTTPServer((args.host, args.port), make_handler(app))

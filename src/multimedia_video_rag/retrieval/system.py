@@ -25,10 +25,10 @@ from pathlib import Path
 
 import numpy as np
 
-from multimedia_video_rag.retrieval.fusion import RRF_K
 from multimedia_video_rag.retrieval.search import RetrievalIndex
 
 MODULES = ("siglip", "beit3")
+RRF_K = 60
 FUSIONS = ("rrf", "max-norm", "siglip", "beit3")
 
 

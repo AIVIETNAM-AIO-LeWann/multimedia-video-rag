@@ -22,23 +22,6 @@ VISUAL_IDENTITY_COLUMNS = frozenset(
     }
 )
 
-CAPTION_COLUMNS = frozenset(
-    {
-        "video_id",
-        "frame_uid",
-        "sample_n",
-        "frame_idx",
-        "shot_id",
-        "timestamp_sec",
-        "image_path",
-        "caption_en",
-        "caption_en_normalized",
-        "language",
-        "model_id",
-        "model_revision",
-    }
-)
-
 
 class SchemaError(ValueError):
     """An artifact violates its declared ingestion contract."""

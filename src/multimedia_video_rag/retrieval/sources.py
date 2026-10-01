@@ -8,18 +8,16 @@ from pathlib import Path
 
 # Files each module contributes to an index build. Keyframe images are excluded:
 # the index only needs identity/timestamps, and images are fetched separately for display
-# (scripts/download_keyframes.py). Captions are only shown next to results.
+# (scripts/download_keyframes.py).
 MODULE_FILES: dict[str, tuple[str, ...]] = {
     "keyframe": ("frames.parquet", "_SUCCESS.json"),
     "siglip": ("embeddings.safetensors", "frames.parquet", "_VISUAL_SUCCESS.json"),
     "beit3": ("embeddings.safetensors", "frames.parquet", "_VISUAL_SUCCESS.json"),
-    "caption": ("captions.parquet", "_CAPTION_SUCCESS.json"),
 }
 REPOSITORIES: dict[str, str] = {
     "keyframe": "aqpahm/aic2026-keyframes-transnetv2",
     "siglip": "aqpahm/aic2026-visual-siglip2-so400m",
     "beit3": "aqpahm/aic2026-visual-beit3-large-coco-retrieval",
-    "caption": "aqpahm/aic2026-caption-blip2-opt-2.7b-coco",
 }
 
 

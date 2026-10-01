@@ -20,7 +20,6 @@ import numpy as np
 import pandas as pd
 
 from multimedia_video_rag.ingestion.schemas import (
-    CAPTION_COLUMNS,
     KEYFRAME_COLUMNS,
     VISUAL_IDENTITY_COLUMNS,
     SchemaError,
@@ -28,13 +27,12 @@ from multimedia_video_rag.ingestion.schemas import (
     read_validated_parquet,
 )
 
-INDEX_SCHEMA_VERSION = 2
+INDEX_SCHEMA_VERSION = 3
 VISUAL_MODULES = {"siglip": 1152, "beit3": 1024}
 MARKERS = {
     "keyframe": "_SUCCESS.json",
     "siglip": "_VISUAL_SUCCESS.json",
     "beit3": "_VISUAL_SUCCESS.json",
-    "caption": "_CAPTION_SUCCESS.json",
 }
 NORM_TOLERANCE = 1e-2
 
@@ -185,30 +183,6 @@ def load_visual_matrix(
     return matrix
 
 
-def load_captions(root: Path, frames: pd.DataFrame, videos: list[VideoRef]) -> pd.DataFrame:
-    require_markers("caption", root, videos)
-    by_video = dict(tuple(frames.groupby("video_id", sort=False)))
-    parts = []
-    for video in videos:
-        caption = read_validated_parquet(
-            video.directory(root) / "captions.parquet", CAPTION_COLUMNS
-        )
-        _check_single_video(caption, video, "caption")
-        rows = _frame_rows(
-            by_video[video.video_id], caption["frame_uid"], f"caption {video.video_id}"
-        )
-        parts.append(
-            pd.DataFrame(
-                {
-                    "frame_row": rows,
-                    "caption_en": caption["caption_en"].astype(str).to_numpy(),
-                    "model_id": caption["model_id"].astype(str).to_numpy(),
-                }
-            )
-        )
-    return pd.concat(parts, ignore_index=True).sort_values("frame_row", ignore_index=True)
-
-
 def write_faiss_index(matrix: np.ndarray, path: Path, *, chunk_rows: int = 65536) -> None:
     """Exact inner-product search over FP16-stored vectors (cosine, since rows are unit norm)."""
     import faiss
@@ -235,12 +209,7 @@ CREATE TABLE frames (
 );
 CREATE INDEX frames_video_time ON frames(video_id, timestamp_sec);
 CREATE INDEX frames_video_shot ON frames(video_id, shot_id);
-
-CREATE TABLE captions (
-    frame_row INTEGER PRIMARY KEY REFERENCES frames(frame_row),
-    caption_en TEXT NOT NULL,
-    model_id TEXT NOT NULL
-);"""
+"""
 
 
 # sqlite3 cannot bind numpy integer scalars, which pandas can yield from int64 columns.
@@ -265,14 +234,12 @@ def write_sqlite(
     path: Path,
     *,
     frames: pd.DataFrame,
-    captions: pd.DataFrame,
 ) -> None:
     connection = sqlite3.connect(path)
     try:
         connection.executescript(SQLITE_SCHEMA)
         with connection:
             _insert(connection, "frames", frames)
-            _insert(connection, "captions", captions)
         connection.commit()
     finally:
         connection.close()
@@ -297,11 +264,9 @@ def build_index(
         module: load_visual_matrix(module, cache_dir / module, frames, videos)
         for module in VISUAL_MODULES
     }
-    captions = load_captions(cache_dir / "caption", frames, videos)
     visual_models = {
         module: marker_models(module, cache_dir / module, videos) for module in VISUAL_MODULES
     }
-    print(f"Captions (display only): {len(captions)}", flush=True)
 
     partial = output_dir.with_name(output_dir.name + ".partial")
     shutil.rmtree(partial, ignore_errors=True)
@@ -311,7 +276,6 @@ def build_index(
     write_sqlite(
         partial / "metadata.sqlite",
         frames=frames,
-        captions=captions,
     )
     manifest = {
         "index_schema_version": INDEX_SCHEMA_VERSION,
@@ -320,7 +284,6 @@ def build_index(
         "sources": dict(sources or {}),
         "video_count": len(videos),
         "frame_count": len(frames),
-        "caption_count": len(captions),
         "faiss": {
             module: {
                 "file": f"{module}.faiss",

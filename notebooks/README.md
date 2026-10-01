@@ -1,11 +1,11 @@
 # Hướng dẫn notebook
 
 - [`ingestion/`](ingestion/): tạo artifact offline trên Google Colab hoặc Kaggle
-  (keyframe, hai image embedding, caption). Mỗi notebook tự cài dependency, nhận diện
+  (keyframe và hai image embedding). Mỗi notebook tự cài dependency, nhận diện
   runtime, đọc secret, tải input từ Hugging Face, chạy inference, kiểm tra artifact và
   upload kết quả theo lô. Toàn bộ artifact đã ingest xong cho 873 video.
-- [`retrieval/`](retrieval/): encode câu truy vấn bằng đúng model/revision của index
-  (theo lô ra file `.npz`, hoặc chạy làm server cho web UI). Cách dùng:
+- [`retrieval/`](retrieval/): server encode câu truy vấn bằng đúng model/revision của
+  index, dùng cho web UI. Cách dùng:
   [docs/retrieval-experiments.md](../docs/retrieval-experiments.md).
 
 Bản notebook tải xuống sau khi chạy cloud chỉ dùng làm log cá nhân và được giữ ngoài
@@ -18,7 +18,6 @@ repository.
 | [`extract-kf-transnetv2.ipynb`](ingestion/extract-kf-transnetv2.ipynb) | `oh-i-ace/aic-videos` | TransNetV2 + pHash/OpenCLIP dedup | `aqpahm/aic2026-keyframes-transnetv2` | `keyframes.tar`, `frames.parquet`, `_SUCCESS.json` |
 | [`ingest-visual-siglip2-so400m.ipynb`](ingestion/ingest-visual-siglip2-so400m.ipynb) | Dataset keyframe | SigLIP 2 So400m Patch16 384 | `aqpahm/aic2026-visual-siglip2-so400m` | `embeddings.safetensors`, `frames.parquet`, `_VISUAL_SUCCESS.json` |
 | [`ingest-visual-beit3-large-coco-retrieval.ipynb`](ingestion/ingest-visual-beit3-large-coco-retrieval.ipynb) | Dataset keyframe | BEiT-3 Large Patch16 384, COCO Retrieval | `aqpahm/aic2026-visual-beit3-large-coco-retrieval` | `embeddings.safetensors`, `frames.parquet`, `_VISUAL_SUCCESS.json` |
-| [`ingest-caption-blip2-opt-2.7b-coco.ipynb`](ingestion/ingest-caption-blip2-opt-2.7b-coco.ipynb) | Dataset keyframe | BLIP-2 OPT 2.7B fine-tuned on COCO | `aqpahm/aic2026-caption-blip2-opt-2.7b-coco` | `captions.parquet`, `_CAPTION_SUCCESS.json` |
 
 ## Thứ tự phụ thuộc
 
@@ -28,16 +27,14 @@ flowchart TD
     K[1. Extract keyframe]
     S[2a. SigLIP 2 embedding]
     B[2b. BEiT-3 embedding]
-    C[2c. BLIP-2 captioning]
 
     V --> K
     K --> S
     K --> B
-    K --> C
 ```
 
-- Keyframe phải hoàn tất trước SigLIP 2, BEiT-3 và captioning.
-- SigLIP 2, BEiT-3 và BLIP-2 captioning không phụ thuộc lẫn nhau.
+- Keyframe phải hoàn tất trước SigLIP 2 và BEiT-3.
+- SigLIP 2 và BEiT-3 không phụ thuộc lẫn nhau.
 - Hai visual model phải ghi vào hai dataset riêng vì số chiều và không gian
   embedding khác nhau.
 
@@ -141,16 +138,6 @@ bình thường.
 - Batch khởi tạo: 16; tự giảm khi CUDA OOM.
 - Vector đầu ra: 1024 chiều, FP16 và đã L2-normalize.
 - Có smoke test trên từng GPU trước khi bắt đầu toàn bộ workload.
-
-### Image captioning — BLIP-2 OPT 2.7B COCO
-
-- Model: `Salesforce/blip2-opt-2.7b-coco`; caption tiếng Anh cho từng keyframe.
-- Chế độ mặc định là pilot 5 video; cần xem nội dung caption rồi mới đặt
-  `MAX_VIDEOS_PER_RUN = None` để chạy toàn bộ.
-- Một model FP16 trên mỗi GPU T4; batch khởi tạo 2 và tự giảm khi OOM.
-- Caption có thể bỏ sót chữ nhỏ, tên riêng và thông tin chuyển động.
-- Artifact/marker: `captions.parquet`, `_CAPTION_SUCCESS.json`. Đã ingest cho toàn bộ
-  video; trong nghiên cứu hiện tại caption chỉ được hiển thị, không dùng để xếp hạng.
 
 ## Điều kiện hoàn tất
 

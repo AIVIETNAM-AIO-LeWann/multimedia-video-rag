@@ -1,7 +1,6 @@
-"""Artifact schemas and validation helpers for the ingested keyframe/embedding data."""
+"""Artifact schemas and validation helpers for the ingested keyframes and embeddings."""
 
 from multimedia_video_rag.ingestion.schemas import (
-    CAPTION_COLUMNS,
     KEYFRAME_COLUMNS,
     VISUAL_IDENTITY_COLUMNS,
     SchemaError,
@@ -9,7 +8,6 @@ from multimedia_video_rag.ingestion.schemas import (
 )
 
 __all__ = [
-    "CAPTION_COLUMNS",
     "KEYFRAME_COLUMNS",
     "VISUAL_IDENTITY_COLUMNS",
     "SchemaError",

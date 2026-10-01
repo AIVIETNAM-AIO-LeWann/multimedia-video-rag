@@ -25,7 +25,7 @@ def test_build_publishes_aligned_indexes(cache: Path, tmp_path: Path):
 
     assert manifest["frame_count"] == 5
     assert manifest["video_count"] == 2
-    assert manifest["caption_count"] == 5
+    assert manifest["index_schema_version"] == 3
     assert manifest["faiss"]["siglip"]["model_ids"] == ["org/siglip"]
     assert manifest["faiss"]["beit3"]["model_revisions"] == ["rev1"]
     assert not output.with_name("index.partial").exists()
@@ -49,12 +49,10 @@ def test_build_publishes_aligned_indexes(cache: Path, tmp_path: Path):
             assert ids[0, 0] == frame_row
             assert scores[0, 0] == pytest.approx(1.0, abs=1e-2)
 
-    captions = connection.execute(
-        "SELECT frame_row, caption_en FROM captions ORDER BY frame_row"
-    ).fetchall()
-    assert captions[3] == (3, "a red bus on street L22_V004 0")
-    tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master")}
-    assert not {"od_detections", "asr_segments", "captions_fts"} & tables
+    tables = {
+        row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    }
+    assert tables == {"frames"}
     connection.close()
 
 
@@ -64,14 +62,14 @@ def test_video_subset(cache: Path, tmp_path: Path):
 
 
 def test_missing_marker_blocks_build(cache: Path, tmp_path: Path):
-    (cache / "caption" / "data" / "L22" / "L22_V004" / "_CAPTION_SUCCESS.json").unlink()
-    with pytest.raises(SchemaError, match="caption: 1 video"):
+    (cache / "beit3" / "data" / "L22" / "L22_V004" / "_VISUAL_SUCCESS.json").unlink()
+    with pytest.raises(SchemaError, match="beit3: 1 video"):
         build_index(cache, tmp_path / "index")
     assert not (tmp_path / "index").exists()
 
 
 def test_frame_mismatch_blocks_build(cache: Path, tmp_path: Path):
-    path = cache / "caption" / "data" / "L21" / "L21_V001" / "captions.parquet"
+    path = cache / "beit3" / "data" / "L21" / "L21_V001" / "frames.parquet"
     pd.read_parquet(path).iloc[:-1].to_parquet(path)
     with pytest.raises(SchemaError, match="frame_uid mismatch"):
         build_index(cache, tmp_path / "index")
@@ -97,7 +95,8 @@ def test_download_patterns_exclude_keyframe_images():
     patterns = allow_patterns("keyframe")
     assert "data/*/*/frames.parquet" in patterns
     assert not any("keyframes.tar" in pattern for pattern in patterns)
-    assert allow_patterns("caption", ["L21_V001"]) == [
-        "data/*/L21_V001/captions.parquet",
-        "data/*/L21_V001/_CAPTION_SUCCESS.json",
+    assert allow_patterns("siglip", ["L21_V001"]) == [
+        "data/*/L21_V001/embeddings.safetensors",
+        "data/*/L21_V001/frames.parquet",
+        "data/*/L21_V001/_VISUAL_SUCCESS.json",
     ]

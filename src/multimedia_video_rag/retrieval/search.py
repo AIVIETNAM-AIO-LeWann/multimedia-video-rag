@@ -1,7 +1,6 @@
 """Read-only access to an index built by ``retrieval.build``.
 
 Visual search returns ``Hit`` objects keyed by the shared ``frame_row`` id, best first.
-Captions are only looked up for display.
 """
 
 from __future__ import annotations
@@ -92,17 +91,6 @@ class RetrievalIndex:
     # ---- helpers ------------------------------------------------------------------------
 
     def describe(self, frame_rows: Iterable[int]) -> pd.DataFrame:
+        """Frame metadata for the given rows, in the given order."""
         rows = [int(row) for row in frame_rows]
-        info = self.frames.iloc[rows].copy()
-        if not rows:
-            info["caption_en"] = []
-            return info.reset_index(drop=True)
-        captions = dict(
-            self.db.execute(
-                f"SELECT frame_row, caption_en FROM captions WHERE frame_row IN "
-                f"({','.join('?' * len(rows))})",
-                rows,
-            ).fetchall()
-        )
-        info["caption_en"] = [captions.get(row, "") for row in rows]
-        return info.reset_index(drop=True)
+        return self.frames.iloc[rows].reset_index(drop=True)

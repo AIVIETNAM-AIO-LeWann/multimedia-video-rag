@@ -67,15 +67,4 @@ def cache(tmp_path: Path) -> Path:
             np.save(directory / "expected.npy", vectors)
             write_marker(directory, module, model_id=f"org/{module}", model_revision="rev1")
 
-        directory = root / "caption" / "data" / level / video_id
-        directory.mkdir(parents=True)
-        ids.assign(
-            caption_en=[f"a red bus on street {video_id} {i}" for i in range(len(ids))],
-            caption_en_normalized="",
-            language="en",
-            model_id="Salesforce/blip2-opt-2.7b-coco",
-            model_revision="x",
-        ).to_parquet(directory / "captions.parquet")
-        write_marker(directory, "caption")
-
     return root

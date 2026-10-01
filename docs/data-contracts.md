@@ -38,20 +38,13 @@ Cột identity bắt buộc: `video_id`, `frame_uid`, `sample_n`, `frame_idx`, `
 hoặc so cosine trực tiếp với nhau. Câu truy vấn phải được encode bằng đúng model và
 revision ghi trong marker.
 
-## Caption (chỉ để hiển thị)
-
-Dataset `aqpahm/aic2026-caption-blip2-opt-2.7b-coco`: `captions.parquet` và
-`_CAPTION_SUCCESS.json`, mỗi keyframe đúng một caption tiếng Anh (`caption_en`) kèm
-identity, `model_id` và `model_revision`. Trong phạm vi hiện tại caption chỉ được
-hiện cạnh kết quả, không dùng để xếp hạng.
-
 ## Index retrieval (`indexes/<tên>/`, không commit)
 
 | File | Nội dung |
 |---|---|
 | `siglip.faiss`, `beit3.faiss` | Inner product chính xác trên vector FP16, id = `frame_row` |
-| `metadata.sqlite` | Bảng `frames` (identity, `shot_id`, timestamp, `image_path`) và `captions` |
-| `manifest.json` | `index_schema_version` (hiện là 2), revision từng dataset, model/revision của encoder, số lượng |
+| `metadata.sqlite` | Bảng `frames` (identity, `shot_id`, timestamp, `image_path`) |
+| `manifest.json` | `index_schema_version` (hiện là 3), revision từng dataset, model/revision của encoder, số lượng |
 
 `frame_row` là số thứ tự 0..N−1, sắp theo video rồi theo thời gian; mọi thành phần
 dùng chung id này.
