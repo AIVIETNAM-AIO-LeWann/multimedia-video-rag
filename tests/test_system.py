@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 import tarfile
@@ -18,6 +19,7 @@ pytest.importorskip("safetensors.numpy")
 
 from conftest import VIDEOS
 
+from multimedia_video_rag.retrieval.baselines import BASELINES, BaselineConfig, run_baseline
 from multimedia_video_rag.retrieval.build import build_index
 from multimedia_video_rag.retrieval.keyframe_images import KeyframeImages
 from multimedia_video_rag.retrieval.remote_encoder import (
@@ -59,6 +61,20 @@ def test_frame_vectors_find_their_own_frame(index: RetrievalIndex, cache: Path, 
     assert top.rank == {"siglip": 1, "beit3": 1}
     assert top.similarity["siglip"] == pytest.approx(1.0, abs=1e-3)
     assert len(results) == len(index.frames)  # tiny corpus: every frame is a candidate
+
+
+@pytest.mark.parametrize("name", BASELINES)
+def test_baselines_find_their_own_frame(
+    index: RetrievalIndex, cache: Path, tmp_path: Path, name: str
+):
+    scorer = DenseScorer(index, tmp_path / "matrices")
+    # k=1: with only five frames, a larger SuperGlobal k averages every frame together.
+    config = BaselineConfig(collapse_shots=False, superglobal_k=1)
+    if name.startswith("paper-ensemble+neighbor"):
+        name = "paper-ensemble+neighbor@0"  # neighbours would mix the five random frames
+    rows = run_baseline(name, index, scorer, frame_vectors(cache, "L22_V004", 1), config)
+    assert rows[0] == 4
+    assert len(rows) == len(set(rows))
 
 
 def test_every_candidate_gets_both_scores(index: RetrievalIndex, cache: Path):
@@ -152,6 +168,10 @@ def test_keyframe_images_read_from_tar(index: RetrievalIndex, tmp_path: Path):
 
 class StubEncoder(BaseHTTPRequestHandler):
     manifest: ClassVar[dict] = {}
+    batches: ClassVar[list[int]] = []
+    image_batches: ClassVar[list[int]] = []
+    image_vectors: ClassVar[dict[bytes, dict[str, np.ndarray]]] = {}
+    images_supported = True
     key = "secret"
     revision = "rev1"
 
@@ -183,14 +203,28 @@ class StubEncoder(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         # Read the body before answering, or the client may see a connection reset.
-        texts = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["texts"]
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.headers.get("X-API-Key") != self.key:
             return self.reply({"detail": "invalid X-API-Key"}, 401)
+        if self.path == "/encode_image":
+            if not self.images_supported:
+                return self.reply({"detail": "Not Found"}, 404)
+            items = body["images"]
+            StubEncoder.image_batches.append(len(items))
+            known = [self.image_vectors.get(base64.b64decode(item)) for item in items]
+            if any(known):  # {image bytes: {module: vector}}: answer with chosen vectors
+                payload = self.meta()
+                for module in self.manifest["faiss"]:
+                    payload[module] = [v[module].tolist() for v in known]
+                return self.reply(payload)
+        else:
+            items = body["texts"]
+            StubEncoder.batches.append(len(items))
         payload = self.meta()
         for module, entry in self.manifest["faiss"].items():
             vector = np.zeros(entry["dimension"])
             vector[0] = 1.0
-            payload[module] = [vector.tolist() for _ in texts]
+            payload[module] = [vector.tolist() for _ in items]
         self.reply(payload)
 
 
@@ -198,11 +232,40 @@ class StubEncoder(BaseHTTPRequestHandler):
 def stub_server(index: RetrievalIndex):
     StubEncoder.manifest = index.manifest
     StubEncoder.revision = "rev1"
+    StubEncoder.batches = []
+    StubEncoder.image_batches = []
+    StubEncoder.image_vectors = {}
+    StubEncoder.images_supported = True
     server = ThreadingHTTPServer(("127.0.0.1", 0), StubEncoder)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield f"http://127.0.0.1:{server.server_address[1]}"
     server.shutdown()
+
+
+def test_encode_image_round_trip(index: RetrievalIndex, stub_server: str):
+    encoder = RemoteEncoder(stub_server, "secret", index.manifest)
+    vectors = encoder.encode_image(b"some image bytes")
+    assert set(vectors) == {"siglip", "beit3"}
+    for module, vector in vectors.items():
+        assert vector.shape == (index.manifest["faiss"][module]["dimension"],)
+        assert np.isclose(np.linalg.norm(vector), 1.0)
+    assert StubEncoder.image_batches == [1] and StubEncoder.batches == []
+
+
+def test_encode_image_on_a_server_without_images(index: RetrievalIndex, stub_server: str):
+    StubEncoder.images_supported = False
+    with pytest.raises(RemoteEncoderError, match="cannot encode images"):
+        RemoteEncoder(stub_server, "secret", index.manifest).encode_image(b"x")
+
+
+def test_encode_image_rejects_bad_input_without_a_request(index: RetrievalIndex, stub_server: str):
+    encoder = RemoteEncoder(stub_server, "secret", index.manifest)
+    with pytest.raises(ValueError, match="Empty image"):
+        encoder.encode_image(b"")
+    with pytest.raises(ValueError, match="server takes"):
+        encoder.encode_image(b"x" * 8_000_001)
+    assert StubEncoder.image_batches == []
 
 
 def test_remote_encoder_round_trip(index: RetrievalIndex, stub_server: str):
@@ -212,6 +275,27 @@ def test_remote_encoder_round_trip(index: RetrievalIndex, stub_server: str):
     assert set(vectors) == {"siglip", "beit3"}
     assert vectors["siglip"].shape == (index.manifest["faiss"]["siglip"]["dimension"],)
     assert encoder.encode("a dog") is vectors  # whitespace-normalized cache hit
+
+
+def test_encode_many_batches_requests_and_uses_the_cache(index: RetrievalIndex, stub_server: str):
+    encoder = RemoteEncoder(stub_server, "secret", index.manifest)
+    texts = [f"query {n}" for n in range(150)]
+    first = encoder.encode_many([*texts, "  query   0 "])
+    assert StubEncoder.batches == [64, 64, 22]
+    assert list(first) == texts  # normalized, deduplicated, in order
+    assert encoder.encode_many(texts[:70]).keys() == set(texts[:70])
+    assert StubEncoder.batches == [64, 64, 22]  # all cached
+    assert encoder.vectors(["query 149", "new"]).keys() == {"query 149", "new"}
+    assert StubEncoder.batches[3:] == [1]
+
+
+def test_encode_many_refuses_empty_and_oversized_texts(index: RetrievalIndex, stub_server: str):
+    encoder = RemoteEncoder(stub_server, "secret", index.manifest)
+    with pytest.raises(ValueError, match="Empty"):
+        encoder.encode_many(["a dog", "   "])
+    with pytest.raises(ValueError, match="2000"):
+        encoder.encode_many(["x" * 2001])
+    assert StubEncoder.batches == []
 
 
 def test_remote_encoder_rejects_wrong_key(index: RetrievalIndex, stub_server: str):

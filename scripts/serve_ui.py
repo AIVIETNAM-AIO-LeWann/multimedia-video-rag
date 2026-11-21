@@ -1,11 +1,20 @@
-"""Local web UI for the baseline SigLIP 2 + BEiT-3 search (experimental).
+"""Local web UI for the SigLIP 2 + BEiT-3 search baselines (experimental).
 
 Query text is encoded by notebooks/retrieval/query-encoder-server.ipynb running on
-Colab/Kaggle (``--encoder-url``; key in the ``ENCODER_KEY`` environment variable). Without
-a server the UI still opens, but searches are refused.
+Colab/Kaggle (``--encoder-url``; key in the ``ENCODER_KEY`` environment variable). Every vector
+is saved in ``--query-cache``, so with ``--offline`` the UI searches any query it has seen
+before without the server. Without a server and without ``--offline`` searches are refused.
 
 Images are read from ``data/hf/keyframe`` (scripts/download_keyframes.py). Answers marked in
-the UI are appended to ``--labels`` as CSV.
+the UI are appended to ``--labels`` as CSV. With ``--queries`` (the labeling sheet, e.g.
+artifacts/eval/aic2026-labeling-sheet.csv) the UI lists those queries, and each label records
+the query_id, the TRAKE event (E1, E2, ...) or that the answer was not found; turn the labels
+into an evaluation file with scripts/labels_to_queries.py. Each label also records the search
+method (``config`` is reserved for a method configuration).
+
+Blind comparison: pick two methods and press "So sánh"; the server runs both, puts them on the left
+and right at random and does not tell the page which is which. The vote (left better, right better,
+tie) is appended to ``--votes`` with the hidden assignment; scripts/analyze_votes.py counts them.
 
     $env:ENCODER_KEY = "..."
     uv run python scripts/serve_ui.py --encoder-url https://xxx.trycloudflare.com
@@ -14,10 +23,12 @@ the UI are appended to ``--labels`` as CSV.
 from __future__ import annotations
 
 import argparse
+import base64
 import contextlib
 import csv
 import json
 import os
+import secrets
 import threading
 import time
 from datetime import UTC, datetime
@@ -27,6 +38,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from multimedia_video_rag.retrieval.keyframe_images import KeyframeImages
+from multimedia_video_rag.retrieval.llm_structure import GeminiStructurer
+from multimedia_video_rag.retrieval.methods import METHODS, MethodRunner
+from multimedia_video_rag.retrieval.pipeline import V2_METHODS, V2Result
+from multimedia_video_rag.retrieval.query_vectors import QueryVectorStore, normalize_text
 from multimedia_video_rag.retrieval.remote_encoder import RemoteEncoder, RemoteEncoderError
 from multimedia_video_rag.retrieval.search import RetrievalIndex
 from multimedia_video_rag.retrieval.system import (
@@ -39,6 +54,9 @@ from multimedia_video_rag.retrieval.system import (
 PAGE = Path(__file__).resolve().parents[1] / "src/multimedia_video_rag/retrieval/ui.html"
 LABEL_FIELDS = [
     "labeled_at",
+    "query_id",
+    "event",
+    "status",
     "query_en",
     "video_id",
     "frame_uid",
@@ -47,7 +65,29 @@ LABEL_FIELDS = [
     "weight_siglip",
     "rank",
     "note",
+    "method",
+    "config",
 ]
+VOTE_FIELDS = [
+    "voted_at",
+    "query_id",
+    "query_en",
+    "method_a",
+    "method_b",
+    "left",
+    "right",
+    "choice",
+    "winner",
+    "limit",
+]
+CHOICES = ("left", "right", "tie")
+MAX_BODY = 12_000_000  # an 8 MB image is about 10.7 MB as base64 in JSON
+# The Demo view of the page offers these; Research lists every method.
+DEMO_METHODS = ("v2-full", "v2-parts", "v2-moment", "v2-prf", "v2-full-prf", "rrf")
+DEFAULT_METHOD = "v2-full"
+
+
+DEFAULT_SHEET = Path("artifacts/eval/aic2026-labeling-sheet.csv")
 
 
 def parse_args() -> argparse.Namespace:
@@ -56,14 +96,76 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--keyframes", type=Path, default=Path("data/hf/keyframe"))
     parser.add_argument("--encoder-url", help="URL printed by query-encoder-server.ipynb")
     parser.add_argument(
+        "--query-cache",
+        type=Path,
+        default=Path("artifacts/cache/query-vectors.npz"),
+        help="Query vectors saved here, so a query searched once works without the encoder server.",
+    )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Search with the cached query vectors only (no --encoder-url needed).",
+    )
+    parser.add_argument(
         "--matrix-cache",
         type=Path,
         help="FP16 vector cache for full-corpus scoring (default: artifacts/cache/<index name>)",
     )
     parser.add_argument("--labels", type=Path, default=Path("artifacts/labels/labels.csv"))
+    parser.add_argument(
+        "--queries",
+        type=Path,
+        help=f"Labeling sheet CSV listed in the UI (default: {DEFAULT_SHEET} if it exists).",
+    )
+    parser.add_argument("--votes", type=Path, default=Path("artifacts/labels/ab-votes.csv"))
+    parser.add_argument(
+        "--structure-cache",
+        type=Path,
+        default=Path("artifacts/eval/query-structure-gemini.json"),
+        help="Gemini structures for v2-llm; new queries go to Gemini if GEMINI_API_KEY is set.",
+    )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8800)
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.queries is None and DEFAULT_SHEET.is_file():
+        args.queries = DEFAULT_SHEET
+    return args
+
+
+def load_sheet(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    fields = (
+        *("query_id", "split", "task", "verdict"),
+        *("query_en", "question_en", "events_en", "text_vi"),
+    )
+    return [{f: row.get(f, "") or "" for f in fields} for row in rows]
+
+
+def check_label_header(path: Path) -> None:
+    """Make an existing label file match ``LABEL_FIELDS``.
+
+    A file written by an older version (a subset of the columns) is rewritten with the new
+    columns left blank, after saving a copy next to it as ``.bak``; any other columns are
+    refused rather than guessed.
+    """
+    if not path.is_file():
+        return
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        header = list(reader.fieldnames or [])
+        rows = list(reader)
+    if header == LABEL_FIELDS:
+        return
+    if not header or not set(header) <= set(LABEL_FIELDS):
+        raise SystemExit(f"{path} has columns {header}; use a new --labels file")
+    backup = path.with_name(path.name + ".bak")
+    if not backup.exists():
+        backup.write_bytes(path.read_bytes())
+    with path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=LABEL_FIELDS)
+        writer.writeheader()
+        writer.writerows({f: row.get(f) or "" for f in LABEL_FIELDS} for row in rows)
 
 
 def clock(seconds: float) -> str:
@@ -79,6 +181,9 @@ class App:
         cache = args.matrix_cache or Path("artifacts/cache") / args.index.resolve().name
         self.scorer = DenseScorer(self.index, cache)
         self.lock = threading.Lock()  # sqlite connection and FAISS are shared by threads
+        self.queries = load_sheet(args.queries) if args.queries else []
+        check_label_header(args.labels)
+        self.trials: dict[str, dict] = {}  # blind comparisons waiting for a vote
         self.encoder = None
         self.encoder_status = "off"
         key = os.environ.get("ENCODER_KEY", "")
@@ -91,6 +196,13 @@ class App:
                 self.encoder_status = f"online ({meta['device']})"
             except RemoteEncoderError as error:
                 self.encoder_status = f"error: {error}"
+        # Every search reads query vectors here: the cache file first, the server for new texts.
+        self.vectors = QueryVectorStore(args.query_cache, self.index.manifest, self.encoder)
+        if self.encoder is None and args.offline:
+            try:
+                self.encoder_status = f"offline (cache: {self.vectors.cached_count()} queries)"
+            except RemoteEncoderError as error:
+                self.encoder_status = f"error: {error}"
 
     def info(self) -> dict:
         downloaded = sum(1 for _ in self.args.keyframes.glob("data/*/*/keyframes.tar"))
@@ -100,6 +212,10 @@ class App:
             "images_downloaded": downloaded,
             "encoder": self.encoder_status,
             "fusions": list(FUSIONS),
+            "methods": list(METHODS),
+            "demo_methods": [m for m in DEMO_METHODS if m in METHODS],
+            "default_method": DEFAULT_METHOD,
+            "queries": self.queries,
         }
 
     def rows_payload(self, rows: list[int]) -> list[dict]:
@@ -118,15 +234,219 @@ class App:
             for row, item in zip(rows, info.itertuples(), strict=True)
         ]
 
-    def search(self, body: dict) -> dict:
+    def methods(self) -> tuple[str, ...]:
+        return METHODS
+
+    def check_searchable(self) -> None:
+        if self.encoder is None and not self.args.offline:
+            raise RemoteEncoderError(
+                "No encoder server: start with --encoder-url (or --offline for cached queries)"
+            )
+
+    def runner(self) -> MethodRunner:
+        self.check_searchable()
+        if not hasattr(self, "_runner"):
+            structurer = GeminiStructurer(self.args.structure_cache)
+            self._runner = MethodRunner(
+                self.index, self.scorer, self.vectors, structurer=structurer
+            )
+        return self._runner
+
+    def ranked(
+        self, method: str, text: str, limit: int, collapse: bool, task: str = "kis"
+    ) -> list[int]:
+        if method not in self.methods():
+            raise ValueError(f"Unknown method {method!r}")
+        if not text.strip():
+            raise ValueError("Empty query")
+        # No lock: methods read in-memory arrays only, and encoding may wait on the server.
+        return self.runner().run(method, text, task, limit=limit, collapse=collapse)
+
+    def v2_payload(self, found: V2Result) -> tuple[list[dict], dict]:
+        """Result items (each with its ``moment``) and the ``query`` description of a v2 result."""
+        items = self.rows_payload(found.frame_rows)
+        for item, moment, span in zip(items, found.moments, found.spans, strict=False):
+            item["moment"] = {
+                "start": round(span[0], 2),
+                "end": round(span[1], 2),
+                "start_clock": clock(span[0]),
+                "end_clock": clock(span[1]),
+                "score": round(moment.score, 3),
+                "parts": list(moment.parts),
+            }
+        query = {"whole": found.whole, "parts": list(found.parts), "prf_applied": found.prf_applied}
+        return items, query
+
+    def vector_runner(self) -> MethodRunner:
+        """A runner for searches that start from image vectors (needs no query encoding)."""
+        if not hasattr(self, "_vector_runner"):
+            self._vector_runner = MethodRunner(self.index, self.scorer, self.vectors)
+        return self._vector_runner
+
+    def search_image(self, body: dict) -> dict:
+        """Moments that look like an uploaded image (base64 in ``image``); needs the encoder."""
+        try:
+            data = base64.b64decode(str(body.get("image", "")), validate=True)
+        except ValueError as error:  # binascii.Error is a ValueError
+            raise ValueError("image must be base64-encoded") from error
+        if self.encoder is None:
+            raise RemoteEncoderError("Searching by an uploaded image needs --encoder-url")
+        limit = max(1, min(int(body.get("limit", 100)), 500))
+        weight = float(body["weight_siglip"]) if "weight_siglip" in body else None
+        started = time.perf_counter()
+        vectors = self.encoder.encode_image(data)  # ValueError for an empty or oversized image
+        encoded = time.perf_counter()
+        found = self.vector_runner().search_image(vectors, limit, weight)
+        items, query = self.v2_payload(found)
+        query.update(
+            method="image", bytes=len(data), weight_siglip=0.5 if weight is None else weight
+        )
+        return {
+            "results": items,
+            "query": query,
+            "encode_ms": round((encoded - started) * 1000),
+            "search_ms": round((time.perf_counter() - encoded) * 1000),
+        }
+
+    def similar(self, body: dict) -> dict:
+        """Moments that look like one keyframe; uses stored vectors, so no encoder is needed."""
+        row = int(body["row"])
+        if not 0 <= row < len(self.index.frames):
+            raise ValueError(f"row {row} is outside 0..{len(self.index.frames) - 1}")
+        limit = max(1, min(int(body.get("limit", 100)), 500))
+        weight = float(body["weight_siglip"]) if "weight_siglip" in body else None
+        exclude = bool(body.get("exclude_shot", True))
+        started = time.perf_counter()
+        found = self.vector_runner().similar(row, limit, weight, exclude)
+        items, query = self.v2_payload(found)
+        source = self.rows_payload([row])[0]
+        query.update(
+            method="similar",
+            row=row,
+            video_id=source["video_id"],
+            clock=source["clock"],
+            exclude_shot=exclude,
+            weight_siglip=0.5 if weight is None else weight,
+        )
+        return {
+            "results": items,
+            "query": query,
+            "encode_ms": 0,
+            "search_ms": round((time.perf_counter() - started) * 1000),
+        }
+
+    def v2_method(self, body: dict, default: str) -> str:
+        method = str(body.get("method") or default)
+        if method not in V2_METHODS:
+            raise ValueError(f"{method!r} is not a v2 method; choose from {tuple(V2_METHODS)}")
+        return method
+
+    def interactive(self, body: dict, default: str) -> tuple[str, str, int, float | None, str]:
+        """The checked (query, task, limit, weight, method) of an anchor or feedback request."""
         text = str(body.get("query", "")).strip()
-        fusion = str(body.get("fusion", "rrf"))
+        if not text:
+            raise ValueError("Empty query")
+        limit = max(1, min(int(body.get("limit", 100)), 500))
+        weight = float(body["weight_siglip"]) if "weight_siglip" in body else None
+        return text, str(body.get("task", "kis")), limit, weight, self.v2_method(body, default)
+
+    def anchor(self, body: dict) -> dict:
+        """The moment of the query around a keyframe the user picked, inside its video."""
+        text, task, _, weight, method = self.interactive(body, "v2-full")
+        row = int(body["row"])
+        if not 0 <= row < len(self.index.frames):
+            raise ValueError(f"row {row} is outside 0..{len(self.index.frames) - 1}")
+        runner = self.runner()
+        started = time.perf_counter()
+        self.vectors.vectors(runner.texts_for(method, text, task))
+        encoded = time.perf_counter()
+        found = runner.anchored(text, row, task, weight, method)
+        items, query = self.v2_payload(found)
+        source = self.rows_payload([row])[0]
+        shown = 0.5 if weight is None else weight
+        query.update(
+            method="anchor", base=method, row=row, video_id=source["video_id"], weight_siglip=shown
+        )
+        return {
+            "results": items,
+            "query": query,
+            "encode_ms": round((encoded - started) * 1000),
+            "search_ms": round((time.perf_counter() - encoded) * 1000),
+        }
+
+    def feedback(self, body: dict) -> dict:
+        """The query's moments re-ranked by the keyframes the user marked as relevant."""
+        text, task, limit, weight, method = self.interactive(body, "v2-moment")
+        rounds = body.get("rounds")
+        if not isinstance(rounds, list) or not rounds:
+            raise ValueError("rounds must be a non-empty list of {liked, shown}")
+        runner = self.runner()
+        started = time.perf_counter()
+        self.vectors.vectors(runner.texts_for(method, text, task))
+        encoded = time.perf_counter()
+        found = runner.feedback(text, rounds, task, limit, weight, method)
+        items, query = self.v2_payload(found)
+        liked = sum(len(r.get("liked", [])) for r in rounds if isinstance(r, dict))
+        shown = 0.5 if weight is None else weight
+        query.update(
+            method="feedback", base=method, rounds=len(rounds), liked=liked, weight_siglip=shown
+        )
+        return {
+            "results": items,
+            "query": query,
+            "encode_ms": round((encoded - started) * 1000),
+            "search_ms": round((time.perf_counter() - encoded) * 1000),
+        }
+
+    def method_search(self, body: dict, method: str) -> dict:
+        """Baselines other than the plain fusions, and the v2 methods (which report moments)."""
+        if method not in self.methods():
+            raise ValueError(f"Unknown method {method!r}")
+        text = str(body.get("query", "")).strip()
+        if not text:
+            raise ValueError("Empty query")
+        task = str(body.get("task", "kis"))
+        limit = max(1, min(int(body.get("limit", 100)), 500))
+        collapse = bool(body.get("collapse_shots", True))
+        weight = float(body["weight_siglip"]) if "weight_siglip" in body else None
+        runner = self.runner()
+        started = time.perf_counter()
+        # Encode first (the shared store asks the server only for texts it lacks), so the two
+        # timings below are the encoder wait and the search itself.
+        self.vectors.vectors(runner.texts_for(method, text, task))
+        encoded = time.perf_counter()
+        if method not in V2_METHODS:
+            rows = runner.run(method, text, task, limit, collapse, weight)
+            items = self.rows_payload(rows)
+            query = {"whole": text, "parts": [], "prf_applied": False}
+        else:
+            items, query = self.v2_payload(
+                runner.run_detail(method, text, task, limit, collapse, weight)
+            )
+        for item in items:
+            item.setdefault("moment", None)
+        searched = time.perf_counter()
+        query.update(method=method, weight_siglip=0.5 if weight is None else weight)
+        return {
+            "results": items,
+            "query": query,
+            "encode_ms": round((encoded - started) * 1000),
+            "search_ms": round((searched - encoded) * 1000),
+        }
+
+    def search(self, body: dict) -> dict:
+        method = str(body.get("method") or body.get("fusion") or "rrf")
+        if method not in FUSIONS:
+            return self.method_search(body, method)
+        text = str(body.get("query", "")).strip()
+        fusion = method
         weight = float(body.get("weight_siglip", 0.5))
         limit = max(1, min(int(body.get("limit", 100)), 500))
         started = time.perf_counter()
-        if self.encoder is None:
-            raise RemoteEncoderError("No encoder server: start the UI with --encoder-url")
-        vectors = self.encoder.encode(text)
+        self.check_searchable()
+        if not text:
+            raise ValueError("Empty query")
+        vectors = self.vectors.vectors([text])[normalize_text(text)]
         encoded = time.perf_counter()
         with self.lock:
             results = dual_encoder_search(
@@ -148,23 +468,86 @@ class App:
             "search_ms": round((searched - encoded) * 1000),
         }
 
+    def compare(self, body: dict) -> dict:
+        """Run two methods and return them as left/right in random order, names hidden."""
+        a, b = str(body.get("a", "")), str(body.get("b", ""))
+        if a == b or a not in self.methods() or b not in self.methods():
+            raise ValueError("Choose two different methods")
+        limit = max(1, min(int(body.get("limit", 20)), 100))
+        text = str(body.get("query", ""))
+        collapse = bool(body.get("collapse_shots", True))
+        results = {m: self.ranked(m, text, limit, collapse) for m in (a, b)}
+        left, right = (a, b) if secrets.randbelow(2) == 0 else (b, a)
+        trial = secrets.token_hex(8)
+        self.trials[trial] = {
+            "query_id": str(body.get("query_id", "")),
+            "query_en": text,
+            "method_a": a,
+            "method_b": b,
+            "left": left,
+            "right": right,
+            "limit": limit,
+        }
+        return {
+            "trial": trial,
+            "left": self.rows_payload(results[left]),
+            "right": self.rows_payload(results[right]),
+        }
+
+    def vote(self, body: dict) -> dict:
+        choice = str(body.get("choice", ""))
+        if choice not in CHOICES:
+            raise ValueError(f"choice must be one of {CHOICES}")
+        trial = self.trials.pop(str(body.get("trial", "")), None)
+        if trial is None:
+            raise ValueError("Unknown or already voted comparison")
+        winner = "tie" if choice == "tie" else trial[choice]
+        record = {
+            "voted_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            **trial,
+            "choice": choice,
+            "winner": winner,
+        }
+        path = self.args.votes
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with self.lock:
+            new = not path.exists()
+            with path.open("a", encoding="utf-8-sig" if new else "utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=VOTE_FIELDS)
+                if new:
+                    writer.writeheader()
+                writer.writerow(record)
+        return {"saved": str(path), "query_id": trial["query_id"]}
+
     def context(self, row: int, radius: int) -> dict:
         rows = [int(r) for r in video_context(self.index, row, radius=radius)]
         return {"center": row, "frames": self.rows_payload(rows)}
 
     def label(self, body: dict) -> dict:
-        row = int(body["row"])
-        info = self.index.frames.iloc[row]
+        status = str(body.get("status", "answer"))
+        if status not in ("answer", "not_found"):
+            raise ValueError(f"Unknown label status {status!r}")
+        frame = {"video_id": "", "frame_uid": "", "timestamp_sec": ""}
+        if status == "answer":
+            info = self.index.frames.iloc[int(body["row"])]
+            frame = {
+                "video_id": info.video_id,
+                "frame_uid": info.frame_uid,
+                "timestamp_sec": round(float(info.timestamp_sec), 2),
+            }
         record = {
             "labeled_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "query_id": str(body.get("query_id", "")),
+            "event": str(body.get("event", "")),
+            "status": status,
             "query_en": str(body.get("query", "")),
-            "video_id": info.video_id,
-            "frame_uid": info.frame_uid,
-            "timestamp_sec": round(float(info.timestamp_sec), 2),
+            **frame,
             "fusion": str(body.get("fusion", "")),
             "weight_siglip": body.get("weight_siglip", ""),
             "rank": body.get("rank", ""),
             "note": str(body.get("note", "")),
+            "method": str(body.get("method", "")),
+            "config": str(body.get("config", "")),
         }
         path = self.args.labels
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -219,12 +602,33 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
 
         def do_POST(self) -> None:
             length = int(self.headers.get("Content-Length", "0"))
+            if length > MAX_BODY:
+                # Drain the body (not kept) before answering, or the client sees a reset.
+                left = length
+                while left > 0 and (chunk := self.rfile.read(min(left, 1 << 20))):
+                    left -= len(chunk)
+                self.send_json(
+                    {"error": "request body too large"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+                )
+                return
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if self.path == "/api/search":
                     self.send_json(app.search(body))
+                elif self.path == "/api/similar":
+                    self.send_json(app.similar(body))
+                elif self.path == "/api/search_image":
+                    self.send_json(app.search_image(body))
+                elif self.path == "/api/anchor":
+                    self.send_json(app.anchor(body))
+                elif self.path == "/api/feedback":
+                    self.send_json(app.feedback(body))
                 elif self.path == "/api/label":
                     self.send_json(app.label(body))
+                elif self.path == "/api/compare":
+                    self.send_json(app.compare(body))
+                elif self.path == "/api/vote":
+                    self.send_json(app.vote(body))
                 else:
                     self.send_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
             except RemoteEncoderError as error:

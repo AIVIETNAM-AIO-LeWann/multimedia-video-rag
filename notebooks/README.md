@@ -4,8 +4,8 @@
   (keyframe và hai image embedding). Mỗi notebook tự cài dependency, nhận diện
   runtime, đọc secret, tải input từ Hugging Face, chạy inference, kiểm tra artifact và
   upload kết quả theo lô. Toàn bộ artifact đã ingest xong cho 873 video.
-- [`retrieval/`](retrieval/): server encode câu truy vấn bằng đúng model/revision của
-  index, dùng cho web UI. Cách dùng:
+- [`retrieval/`](retrieval/): server encode câu truy vấn và ảnh tải lên bằng đúng
+  model/revision của index, dùng cho web UI. Cách dùng:
   [docs/retrieval-experiments.md](../docs/retrieval-experiments.md).
 
 Bản notebook tải xuống sau khi chạy cloud chỉ dùng làm log cá nhân và được giữ ngoài
