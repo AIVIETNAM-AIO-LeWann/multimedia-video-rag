@@ -292,6 +292,8 @@ vectơ, chỉ mục, khóa truy cập và câu hỏi của Ban tổ chức đề
 
 ## Báo cáo đồ án
 
+**Bản PDF hoàn chỉnh:** [`report-do-an/bao-cao-do-an-kairos.pdf`](report-do-an/bao-cao-do-an-kairos.pdf)
+
 Mã nguồn LaTeX của báo cáo nằm trong [`report-do-an/`](report-do-an/), gồm 6 chương, 23 hình, 21
 bảng, 2 thuật toán và 30 tài liệu tham khảo. Cách biên dịch: [report-do-an/README.md](report-do-an/README.md).
 
@@ -344,4 +346,4 @@ Danh mục đầy đủ 30 tài liệu nằm trong [`report-do-an/references.tex
 
 ---
 
-<sub>Kairos là sản phẩm của một đồ án học thuật. Dữ liệu video thuộc Ban tổ chức AI Challenge TP. Hồ Chí Minh 2026 và không được phân phối lại qua kho mã này.</sub>
+<sub>Kairos là sản phẩm của một đồ án học thuật. Dữ liệu video thuộc Ban tổ chức AI Challenge TP. Hồ Chí Minh 2026; ảnh chụp giao diện trong báo cáo chỉ nhằm minh họa hệ thống.</sub>

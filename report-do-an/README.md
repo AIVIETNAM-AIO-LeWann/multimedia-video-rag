@@ -31,10 +31,11 @@ report-do-an/
 ├── main.tex                  # Phần đầu, hệ kiểu chung, thứ tự các phần
 ├── frontmatter/              # Bìa, lời cảm ơn, tóm tắt, từ viết tắt
 ├── chapters/                 # Sáu chương và phụ lục
-├── figures/                  # Hình TikZ; figures/screens/ chứa ảnh chụp giao diện (không đưa lên repo)
+├── figures/                  # Hình TikZ; figures/screens/ chứa ảnh chụp giao diện Kairos
 ├── references.tex            # Danh mục tài liệu tham khảo
 ├── script-thuyet-trinh-10-phut.md   # Kịch bản thuyết trình
 ├── build.ps1                 # Biên dịch ba lượt XeLaTeX
+├── bao-cao-do-an-kairos.pdf  # Bản PDF hoàn chỉnh của báo cáo
 └── *.png                     # Logo, khung hoa văn trang bìa, logo đầu trang
 ```
 
@@ -51,11 +52,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 Tập lệnh chạy XeLaTeX ba lượt để ổn định mục lục, số trang và tham chiếu chéo, và ghi kết quả vào
 `build/main.pdf` (khoảng 60 trang).
 
-> [!IMPORTANT]
-> Bốn ảnh chụp giao diện trong `figures/screens/` (`login.png`, `mode.png`, `results.png`,
-> `detail.png`) chứa khung hình của bộ dữ liệu AIC 2026, nên không được đưa lên kho mã công khai.
-> Để biên dịch, chụp lại các màn hình này từ giao diện Kairos đang chạy và đặt vào thư mục trên
-> với đúng tên tệp.
+> [!TIP]
+> Bản PDF đã biên dịch sẵn: [`bao-cao-do-an-kairos.pdf`](bao-cao-do-an-kairos.pdf).
 
 ## Quy ước trình bày
 
