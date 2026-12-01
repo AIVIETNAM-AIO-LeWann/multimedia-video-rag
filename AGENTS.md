@@ -4,7 +4,11 @@
 
 Dự án nghiên cứu **text-to-video moment retrieval** trên dữ liệu AIC 2026, chỉ dựa trên
 hai image embedding **SigLIP 2** và **BEiT-3** trích từ keyframe. Câu truy vấn là tiếng
-Anh. Caption, OCR, ASR và object detection nằm ngoài phạm vi.
+Anh. Nhánh `feat/kairos-od-ocr` bổ sung OCR và object detection đã ingest theo
+yêu cầu người dùng: đọc artifact local và tùy chọn trên web. Caption và ASR vẫn
+nằm ngoài phạm vi nhánh này. Planner cũ được nối vào menu Search/Planner để
+đề xuất cấu hình theo cảnh; không coi route chưa thực thi là kết quả.
+Không chạy lại ingest hoặc tải thêm model/dataset.
 
 Package `src/multimedia_video_rag/retrieval` là mã thử nghiệm để dựng index và tìm
 kiếm. Không mô tả một backend, vector database, fusion

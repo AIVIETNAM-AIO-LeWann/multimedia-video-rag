@@ -1,12 +1,21 @@
 # Multimedia Video RAG
 
 Nghiên cứu **text-to-video moment retrieval** trên dữ liệu AIC 2026: tìm khoảnh khắc
-trong 873 video (335.477 keyframe) từ câu mô tả tiếng Anh, chỉ dựa trên hai image
+trong 873 video (335.477 keyframe) từ câu mô tả tiếng Anh. Nền tảng visual dùng hai image
 embedding **SigLIP 2** và **BEiT-3**.
 
 > [!IMPORTANT]
 > Dự án đang bắt đầu lại phần nghiên cứu. Repository hiện chỉ có nền tảng dữ liệu, một
 > index cục bộ và web UI tìm kiếm cơ bản; mọi cấu hình là thử nghiệm, chưa được chốt.
+
+## Nhánh tích hợp OD/OCR
+
+Nhánh `feat/kairos-od-ocr` bổ sung tùy chọn OCR và object detection đã ingest vào
+Kairos UI. Dùng artifact local, không cần chạy lại model. Web cho bật/tắt từng
+nguồn, nhập chữ OCR, nhãn/số lượng đối tượng và ngưỡng confidence.
+[Xem luồng xử lý, cách chạy và nội dung báo cáo](docs/od-ocr-integration.md).
+Menu cài đặt có tab [Planner](docs/query-planner-ui.md): Gemini API hoặc
+copy/paste Gemini web, kiểm tra plan và áp dụng cấu hình theo cảnh.
 
 ## Dữ liệu
 

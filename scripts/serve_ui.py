@@ -37,6 +37,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from multimedia_video_rag.planner.integration import PlanController
+from multimedia_video_rag.retrieval.evidence import EvidenceIndex, evidence_options, fuse_evidence
 from multimedia_video_rag.retrieval.keyframe_images import KeyframeImages
 from multimedia_video_rag.retrieval.llm_structure import GeminiStructurer
 from multimedia_video_rag.retrieval.methods import METHODS, MethodRunner
@@ -93,6 +95,14 @@ DEFAULT_SHEET = Path("artifacts/eval/aic2026-labeling-sheet.csv")
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=Path, default=Path("indexes/dev"))
+    parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="View and configure the UI before loading local indexes",
+    )
+    parser.add_argument(
+        "--evidence-index", type=Path, help="Optional local OD/OCR sidecar directory"
+    )
     parser.add_argument("--keyframes", type=Path, default=Path("data/hf/keyframe"))
     parser.add_argument("--encoder-url", help="URL printed by query-encoder-server.ipynb")
     parser.add_argument(
@@ -124,6 +134,8 @@ def parse_args() -> argparse.Namespace:
         default=Path("artifacts/eval/query-structure-gemini.json"),
         help="Gemini structures for v2-llm; new queries go to Gemini if GEMINI_API_KEY is set.",
     )
+    parser.add_argument("--planner-model", default="gemini-3.5-flash")
+    parser.add_argument("--planner-logs", type=Path, default=Path("artifacts/planner"))
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8800)
     args = parser.parse_args()
@@ -176,7 +188,14 @@ def clock(seconds: float) -> str:
 class App:
     def __init__(self, args: argparse.Namespace) -> None:
         self.args = args
+        self.planner = PlanController(
+            getattr(args, "planner_logs", Path("artifacts/planner")),
+            getattr(args, "planner_model", "gemini-3.5-flash"),
+            os.environ.get("GEMINI_API_KEY", ""),
+        )
         self.index = RetrievalIndex(args.index)
+        evidence_root = getattr(args, "evidence_index", None)
+        self.evidence = EvidenceIndex(evidence_root, self.index) if evidence_root else None
         self.images = KeyframeImages(args.keyframes, self.index.frames)
         cache = args.matrix_cache or Path("artifacts/cache") / args.index.resolve().name
         self.scorer = DenseScorer(self.index, cache)
@@ -216,12 +235,14 @@ class App:
             "demo_methods": [m for m in DEMO_METHODS if m in METHODS],
             "default_method": DEFAULT_METHOD,
             "queries": self.queries,
+            "planner": self.planner.info(),
+            "evidence": self.evidence.info() if self.evidence else {"enabled": False},
         }
 
     def rows_payload(self, rows: list[int]) -> list[dict]:
         with self.lock:
             info = self.index.describe(rows)
-        return [
+        items = [
             {
                 "row": int(row),
                 "video_id": item.video_id,
@@ -233,6 +254,12 @@ class App:
             }
             for row, item in zip(rows, info.itertuples(), strict=True)
         ]
+        if self.evidence and rows:
+            with self.lock:
+                evidence = self.evidence.describe(rows)
+            for item in items:
+                item["evidence"] = evidence[item["row"]]
+        return items
 
     def methods(self) -> tuple[str, ...]:
         return METHODS
@@ -434,7 +461,7 @@ class App:
             "search_ms": round((searched - encoded) * 1000),
         }
 
-    def search(self, body: dict) -> dict:
+    def visual_search(self, body: dict) -> dict:
         method = str(body.get("method") or body.get("fusion") or "rrf")
         if method not in FUSIONS:
             return self.method_search(body, method)
@@ -466,6 +493,88 @@ class App:
             "results": items,
             "encode_ms": round((encoded - started) * 1000),
             "search_ms": round((searched - encoded) * 1000),
+        }
+
+    def search(self, body: dict) -> dict:
+        reference = body.get("planner_ref")
+        if reference is not None:
+            if not isinstance(reference, dict):
+                raise ValueError("planner_ref phải là object")
+            record, plan = self.planner.load(reference)
+            step = reference.get("step")
+            from multimedia_video_rag.planner.integration import project_plan
+
+            modules, labels = self.planner_capabilities()
+            projected = project_plan(plan, modules=modules, labels=labels)
+            if type(step) is not int or not 0 <= step < len(projected["steps"]):
+                raise ValueError("Cảnh của planner_ref không hợp lệ")
+        result = self._search(body)
+        if reference is not None:
+            result.setdefault("query", {}).update(
+                planner_ref=reference,
+                planner_scope=projected["steps"][step]["scope"],
+                original_query=record["query"],
+                applied_visual_query=body.get("query", ""),
+            )
+        return result
+
+    def planner_capabilities(self):
+        if not self.evidence:
+            return set(), set()
+        return set(self.evidence.manifest["modules"]), set(self.evidence.labels)
+
+    def _search(self, body: dict) -> dict:
+        options = evidence_options(body)
+        if options is None:
+            return self.visual_search(body)
+        if self.evidence is None:
+            raise ValueError("OD/OCR chưa nạp; khởi động với --evidence-index")
+        options = self.evidence.validate(options)
+        limit = max(1, min(int(body.get("limit", 100)), 500))
+        started = time.perf_counter()
+        visual = {"results": [], "encode_ms": 0, "query": {}}
+        if options["mode"] == "hybrid":
+            # Retrieve a wider visual pool, then combine with corpus-wide OCR/OD matches.
+            visual = self.visual_search({**body, "limit": 500})
+        with self.lock:
+            hits = self.evidence.matches(options)
+        items = fuse_evidence(
+            visual["results"],
+            hits,
+            required=options["required"] or options["mode"] == "only",
+            limit=min(len(self.index.frames), max(500, limit * 20)),
+        )
+        # Collapse only after evidence ranking, so a matching frame can win its shot.
+        selected, seen = [], set()
+        for item in items:
+            row = item["row"]
+            frame = self.index.frames.iloc[row]
+            key = (frame.video_id, int(frame.shot_id))
+            if body.get("collapse_shots", True) and key in seen:
+                continue
+            seen.add(key)
+            selected.append(item)
+            if len(selected) == limit:
+                break
+        payload = self.rows_payload([item["row"] for item in selected])
+        for item, evidence in zip(payload, selected, strict=True):
+            item.update(evidence)
+        query = {
+            **visual.get("query", {}),
+            "whole": body.get("query", ""),
+            "method": "visual-od-ocr" if options["mode"] == "hybrid" else "od-ocr",
+            "visual_method": body.get("method", "rrf"),
+            "evidence": options,
+            "evidence_matches": {name: len(rows) for name, rows in hits.items()},
+            "fusion": "RRF k=60; equal source weights; representative-frame evidence",
+        }
+        return {
+            "results": payload,
+            "query": query,
+            "encode_ms": visual["encode_ms"],
+            "search_ms": max(
+                0, round((time.perf_counter() - started) * 1000) - visual["encode_ms"]
+            ),
         }
 
     def compare(self, body: dict) -> dict:
@@ -561,7 +670,11 @@ class App:
         return {"saved": str(path), **record}
 
 
-def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
+def make_handler(
+    app: App | None, planner: PlanController | None = None
+) -> type[BaseHTTPRequestHandler]:
+    planner = planner or (app.planner if app else PlanController(Path("artifacts/planner")))
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args) -> None:
             pass
@@ -587,14 +700,37 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     body = PAGE.read_bytes()
                     self.send_body(HTTPStatus.OK, body, "text/html; charset=utf-8")
                 elif url.path == "/api/info":
-                    self.send_json(app.info())
+                    self.send_json(
+                        app.info()
+                        if app
+                        else {
+                            "preview": True,
+                            "planner": planner.info(),
+                            "videos": 0,
+                            "frames": 0,
+                            "images_downloaded": 0,
+                            "encoder": "not loaded",
+                            "methods": list(METHODS),
+                            "fusions": list(FUSIONS),
+                            "demo_methods": list(DEMO_METHODS),
+                            "default_method": DEFAULT_METHOD,
+                            "queries": [],
+                            "evidence": {"enabled": False, "modules": {}, "labels": []},
+                        }
+                    )
+                elif app is None:
+                    self.send_json(
+                        {"error": "Local indexes are not loaded"}, HTTPStatus.SERVICE_UNAVAILABLE
+                    )
                 elif url.path == "/api/context":
                     row = int(params["row"][0])
                     radius = min(int(params.get("radius", ["8"])[0]), 50)
                     self.send_json(app.context(row, radius))
                 elif url.path.startswith("/img/"):
                     row = int(url.path.removeprefix("/img/"))
-                    self.send_body(HTTPStatus.OK, app.images.read(row), "image/jpeg", cache=True)
+                    data = app.images.read(row)
+                    content_type = "image/png" if data.startswith(b"\x89PNG") else "image/jpeg"
+                    self.send_body(HTTPStatus.OK, data, content_type, cache=True)
                 else:
                     self.send_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
             except (FileNotFoundError, KeyError, ValueError, IndexError) as error:
@@ -613,7 +749,47 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 return
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
-                if self.path == "/api/search":
+                if not isinstance(body, dict):
+                    raise ValueError("Request body must be a JSON object")
+                if self.path.startswith("/api/plan/"):
+                    origin = self.headers.get("Origin")
+                    if origin and (
+                        urlparse(origin).scheme not in {"http", "https"}
+                        or urlparse(origin).netloc != self.headers.get("Host")
+                    ):
+                        self.send_json(
+                            {"error": "Cross-origin planner request refused"}, HTTPStatus.FORBIDDEN
+                        )
+                        return
+                    if app:
+                        modules, labels = app.planner_capabilities()
+                    else:
+                        modules, labels = {"ocr", "od"}, None  # configurable without loaded data
+                    if self.path == "/api/plan/prompt":
+                        result = planner.prompt(body)
+                    elif self.path == "/api/plan/import":
+                        result = planner.describe(
+                            planner.import_plan(body), modules=modules, labels=labels
+                        )
+                    elif self.path == "/api/plan/analyze":
+                        result = planner.describe(
+                            planner.analyze(body), modules=modules, labels=labels
+                        )
+                    elif self.path == "/api/plan/apply":
+                        result = planner.apply(body, modules=modules, labels=labels)
+                    else:
+                        self.send_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+                        return
+                    self.send_json(result)
+                elif app is None:
+                    self.send_json(
+                        {
+                            "error": "Local indexes are not loaded. "
+                            "Start without --preview after preparing the indexes."
+                        },
+                        HTTPStatus.SERVICE_UNAVAILABLE,
+                    )
+                elif self.path == "/api/search":
                     self.send_json(app.search(body))
                 elif self.path == "/api/similar":
                     self.send_json(app.similar(body))
@@ -631,25 +807,64 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     self.send_json(app.vote(body))
                 else:
                     self.send_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+            except ImportError:
+                self.send_json(
+                    {"error": "Cài dependencies planner: uv sync --extra planner"},
+                    HTTPStatus.SERVICE_UNAVAILABLE,
+                )
+            except OSError:
+                self.send_json(
+                    {"error": "Không đọc/ghi được dữ liệu cục bộ; kiểm tra log/backend"},
+                    HTTPStatus.INTERNAL_SERVER_ERROR,
+                )
             except RemoteEncoderError as error:
                 self.send_json({"error": str(error)}, HTTPStatus.BAD_GATEWAY)
             except (KeyError, ValueError, IndexError) as error:
                 self.send_json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+            except Exception as error:
+                from multimedia_video_rag.planner.service import PlannerBusy, PlannerError
+
+                if isinstance(error, PlannerError):
+                    status = (
+                        HTTPStatus.TOO_MANY_REQUESTS
+                        if isinstance(error, PlannerBusy)
+                        else HTTPStatus.BAD_GATEWAY
+                    )
+                    self.send_json({"error": str(error)}, status)
+                else:
+                    raise
 
     return Handler
 
 
 def main() -> int:
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        pass
+    else:
+        load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
     args = parse_args()
-    print("Loading index ...", flush=True)
-    app = App(args)
-    info = app.info()
-    print(
-        f"Index: {info['videos']} videos, {info['frames']} keyframes | images for "
-        f"{info['images_downloaded']} videos | encoder: {info['encoder']}",
-        flush=True,
+    app = None
+    if args.preview:
+        print("UI ready for configuration; local indexes are not loaded.", flush=True)
+    else:
+        print("Loading index ...", flush=True)
+        app = App(args)
+        info = app.info()
+        print(
+            f"Index: {info['videos']} videos, {info['frames']} keyframes | images for "
+            f"{info['images_downloaded']} videos | encoder: {info['encoder']}",
+            flush=True,
+        )
+    planner = (
+        app.planner
+        if app
+        else PlanController(
+            args.planner_logs, args.planner_model, os.environ.get("GEMINI_API_KEY", "")
+        )
     )
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(app))
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(app, planner))
     print(f"Open http://{args.host}:{args.port}  (Ctrl+C to stop)", flush=True)
     with contextlib.suppress(KeyboardInterrupt):
         server.serve_forever()

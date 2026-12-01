@@ -436,6 +436,33 @@ button { cursor: pointer; }
 .mp-range::-moz-range-thumb { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.3); }
 .mp-desc { margin: 8px 4px 4px; color: var(--muted); font-size: 13px; text-wrap: pretty; }
 .mp-back .tx b { font-family: var(--serif); font-size: 18px; }
+.evidence-menu {margin-left:auto;position:relative;flex:none}
+.evidence-controls {position:absolute;top:calc(100% + 10px);right:0;width:min(420px,calc(100vw - 52px));max-height:calc(100dvh - 100px);overflow:auto;padding:16px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-overlay);box-shadow:var(--elevation-popover);font-size:13px;z-index:50}
+.evidence-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.evidence-head h3 {margin:0;font-size:15px;font-weight:600}
+.evidence-menu > .icon-btn[aria-expanded="true"] {background:var(--primary-light);color:var(--primary)}
+.evidence-controls p {margin:8px 0;color:var(--muted)}
+.evidence-fields {display:flex;flex-direction:column;gap:12px;padding-top:10px}
+.evidence-fields label {display:flex;align-items:center;gap:6px}
+.evidence-fields input:not([type=checkbox]),.evidence-fields select {min-width:0;flex:1;padding:6px;border:1px solid #aaa;border-radius:6px;background:transparent;color:inherit}
+.evidence-text {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:240px;overflow:auto}
+.settings-tabs {display:flex;gap:4px;padding:4px;margin:14px 0;background:var(--secondary);border-radius:10px}
+.settings-tabs button {flex:1;border:0;border-radius:7px;padding:7px 12px;background:transparent;color:var(--muted);cursor:pointer;font:inherit;font-weight:500}
+.settings-tabs button[aria-selected="true"] {background:var(--surface);color:var(--foreground);box-shadow:0 1px 3px rgb(0 0 0 / .08)}
+.planner-switch {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0}
+.planner-switch b,.planner-switch small {display:block}.planner-switch small {margin-top:4px;color:var(--muted)}
+.planner-switch input {appearance:none;width:36px;height:22px;flex:none;border-radius:20px;background:var(--border-strong);cursor:pointer;position:relative;transition:background .15s}
+.planner-switch input:after {content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;border-radius:50%;background:white;box-shadow:0 1px 3px #0002;transition:transform .15s}
+.planner-switch input:checked {background:var(--primary)}.planner-switch input:checked:after {transform:translateX(14px)}
+.planner-switch input:focus-visible {outline:2px solid var(--border-focus);outline-offset:3px}
+.planner-form {display:flex;gap:10px;margin:12px 0}.planner-form label {flex:1;min-width:0}
+.planner-form select {display:block;width:100%;margin-top:5px;padding:7px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:inherit;font:inherit}
+.planner-details {margin:12px 0}.planner-details summary {color:var(--muted);cursor:pointer;padding:5px 0}
+.planner-details textarea,.planner-label textarea {display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--background);color:inherit;resize:vertical;font:12px/1.6 var(--app-font)}
+.planner-review {margin-top:16px;padding-top:4px;border-top:1px solid var(--border)}
+.planner-summary {margin:8px 0;line-height:1.6}.planner-route {display:flex;align-items:center;gap:8px;margin:10px 0}.planner-route select {flex:1;min-width:0;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:inherit}
+.planner-status {min-height:20px;line-height:1.6}.planner-status[data-state="error"] {color:var(--error-text)}.planner-status[data-state="applied"] {color:var(--success)}
+#plannerNotes {line-height:1.6}#plannerNotes p {margin:6px 0}
 </style>
 </head>
 <body>
@@ -501,6 +528,64 @@ button { cursor: pointer; }
   <main class="chat">
     <header class="topbar">
       <button id="tglBtn" class="icon-btn tgl" type="button" aria-label="Open sidebar"><svg class="ic lg"><use href="#i-panel"/></svg></button>
+      <div class="evidence-menu">
+        <button id="evidenceToggle" class="icon-btn" type="button" aria-label="Search and planner settings" title="Search settings" aria-controls="evidenceControls" aria-expanded="false">
+          <svg class="ic lg" aria-hidden="true"><use href="#i-sliders"/></svg>
+        </button>
+        <section id="evidenceControls" class="evidence-controls" role="region" aria-labelledby="evidenceTitle" hidden>
+        <div class="evidence-head"><h3 id="evidenceTitle">Search settings</h3>
+          <button id="evidenceClose" class="icon-btn sm" type="button" aria-label="Close search settings"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </div>
+        <div class="settings-tabs" role="tablist" aria-label="Search settings">
+          <button id="settingsTabSearch" type="button" role="tab" aria-selected="true" aria-controls="searchSettingsPanel">Search</button>
+          <button id="settingsTabPlanner" type="button" role="tab" aria-selected="false" aria-controls="plannerSettingsPanel">Planner</button>
+        </div>
+        <div id="searchSettingsPanel" role="tabpanel" aria-labelledby="settingsTabSearch">
+        <p id="evidenceStatus">Checking local evidence…</p>
+        <div class="evidence-fields">
+          <label><input id="useOcr" type="checkbox" disabled> Use OCR</label>
+          <label>Text in image <input id="ocrText" maxlength="500" placeholder="Ví dụ: Hà Nội"></label>
+          <label><input id="ocrFold" type="checkbox"> Ignore Vietnamese accents</label>
+          <label><input id="useOd" type="checkbox" disabled> Use OD</label>
+          <label>Objects <input id="odObjects" maxlength="500" list="odLabels" placeholder="person:2,bicycle:1"></label>
+          <datalist id="odLabels"></datalist>
+          <label>Minimum OD score <input id="odConfidence" type="number" min="0" max="1" step="0.05" value="0.3"></label>
+          <label>Search with <select id="evidenceMode"><option value="hybrid">Visual + selected evidence</option><option value="only">Selected evidence only</option></select></label>
+          <label><input id="evidenceRequired" type="checkbox"> Require all selected evidence in the same frame</label>
+        </div>
+        <p>OCR uses words in the stored text. OD accepts indexed English or Vietnamese labels; use label:count for minimum counts. Blank OCR text uses your query. No new inference runs.</p>
+        </div>
+        <div id="plannerSettingsPanel" role="tabpanel" aria-labelledby="settingsTabPlanner" hidden>
+          <label class="planner-switch"><span><b>LLM planner</b><small>Turn your description into a search plan</small></span><input id="usePlanner" type="checkbox" role="switch" aria-label="Use LLM planner"></label>
+          <div id="plannerOptions" hidden>
+            <div class="planner-form">
+              <label>Plan with<select id="plannerSource"><option value="manual">Gemini web · copy &amp; paste</option><option id="plannerApiOption" value="api">Gemini API</option></select></label>
+              <label>Task<select id="plannerTask"><option value="kis">Find a moment</option><option value="qa">Find evidence for a question</option><option value="trake">Find a sequence</option></select></label>
+            </div>
+            <p>Uses the description in the main search box. Review one scene at a time, then apply its settings.</p>
+            <div id="plannerManual">
+              <button id="makePlannerPrompt" class="btn" type="button">Generate prompt</button>
+              <details id="plannerPromptDetails" class="planner-details" hidden><summary>Prompt for Gemini web</summary><textarea id="plannerPrompt" rows="6" readonly aria-label="Prompt for Gemini web"></textarea><button id="copyPlannerPrompt" class="btn sm" type="button">Copy prompt</button></details>
+              <details id="plannerJsonDetails" class="planner-details"><summary>Paste the plan from Gemini</summary><textarea id="plannerJson" rows="6" maxlength="48000" placeholder="Paste the JSON plan here" aria-label="Planner JSON"></textarea><button id="importPlannerPlan" class="btn" type="button">Validate plan</button></details>
+            </div>
+            <div id="plannerApi" hidden>
+              <button id="analyzePlanner" class="btn primary" type="button">Analyze query</button>
+              <p id="plannerApiHint"></p>
+              <button id="plannerApiFallback" class="btn sm" type="button">Use Gemini web instead</button>
+            </div>
+            <div id="plannerReview" class="planner-review" hidden>
+              <div class="planner-form"><label>Scene<select id="plannerStep"></select></label></div>
+              <div id="plannerStepSummary" class="planner-summary"></div>
+              <label class="planner-label">Visual query<textarea id="plannerVisual" rows="3" maxlength="2000"></textarea></label>
+              <div id="plannerRouteChoices"></div>
+              <details id="plannerNotesDetails" class="planner-details"><summary>Checks and remaining routes</summary><div id="plannerNotes"></div></details>
+              <button id="applyPlannerPlan" class="btn primary" type="button">Apply plan</button>
+            </div>
+          </div>
+          <p id="plannerStatus" class="planner-status" role="status" aria-live="polite">Checking planner…</p>
+        </div>
+        </section>
+      </div>
     </header>
 
     <div id="body" class="body is-empty">
@@ -622,7 +707,7 @@ function setSetting(key, value) {
 
 /* ---------- conversation turns ---------- */
 const activeTurn = () => state.turns.find((t) => t.id === state.expanded && t.status === "done") || null;
-const canFollow = (t) => !!(t && t.request && t.request.query);
+const canFollow = (t) => !!(t && t.request && t.request.query && !t.data?.query?.evidence && !t.data?.query?.planner_ref);
 const canStar = (t) => !!(t && canFollow(t) && t.data && t.data.query && t.data.query.method !== "anchor" && t.data.results.some((r) => r.moment));
 
 function startTurn({kind, label, request, run}) {
@@ -669,11 +754,218 @@ function scrollToTurn(id) {
   });
 }
 
+const plannerState = {record: null, applied: null, revision: 0, busy: false, hasStatus: false};
+function showSettingsTab(name) {
+  for (const tab of ["Search", "Planner"]) {
+    const active = tab === name;
+    $("settingsTab" + tab).setAttribute("aria-selected", String(active));
+    $(tab === "Search" ? "searchSettingsPanel" : "plannerSettingsPanel").hidden = !active;
+  }
+}
+$("settingsTabSearch").onclick = () => showSettingsTab("Search");
+$("settingsTabPlanner").onclick = () => showSettingsTab("Planner");
+function plannerStatus(message, state = "") {
+  plannerState.hasStatus = true;
+  $("plannerStatus").textContent = message;
+  $("plannerStatus").dataset.state = state;
+}
+function openPlannerSettings() {
+  $("evidenceControls").hidden = false;
+  $("evidenceToggle").setAttribute("aria-expanded", "true");
+  showSettingsTab("Planner");
+}
+function invalidatePlanner() {
+  plannerState.revision++;
+  plannerState.record = null; plannerState.applied = null;
+  $("plannerReview").hidden = true;
+  $("plannerPromptDetails").hidden = true;
+  $("plannerPrompt").value = "";
+  $("plannerJson").value = "";
+  if ($("usePlanner").checked) plannerStatus("Query changed. Generate or validate a new plan.");
+}
+function renderPlannerControls() {
+  const available = state.info?.planner;
+  $("usePlanner").disabled = !available?.manual;
+  $("plannerApiOption").disabled = !available?.manual;
+  $("plannerApiHint").textContent = available?.api
+    ? `Using ${available.model}. If the API fails, switch to Gemini web below.`
+    : "API key is not configured. Add GEMINI_API_KEY to the backend .env, or use Gemini web below.";
+  if (!available?.manual) $("usePlanner").checked = false;
+  $("plannerOptions").hidden = !$("usePlanner").checked;
+  $("plannerManual").hidden = $("plannerSource").value !== "manual";
+  $("plannerApi").hidden = $("plannerSource").value !== "api";
+  for (const id of ["makePlannerPrompt", "importPlannerPlan", "analyzePlanner", "applyPlannerPlan"])
+    $(id).disabled = plannerState.busy;
+  $("analyzePlanner").disabled = plannerState.busy || !available?.api;
+  if (!plannerState.hasStatus && !plannerState.busy) plannerStatus(available?.manual
+    ? "Ready. Use Gemini web, or select Gemini API if configured on the backend."
+    : available?.message || "Planner is not available.");
+}
+$("usePlanner").onchange = renderPlannerControls;
+$("plannerSource").onchange = () => { invalidatePlanner(); renderPlannerControls(); };
+$("plannerTask").onchange = invalidatePlanner;
+$("query").addEventListener("input", invalidatePlanner);
+function plannerInput() {
+  const query = $("query").value.trim();
+  if (!query) throw new Error("Enter the query in the main search box first.");
+  return {query, task: $("plannerTask").value};
+}
+async function plannerRequest(path, extra = {}) {
+  if (plannerState.busy) return;
+  let input;
+  try { input = plannerInput(); } catch (e) { plannerStatus(e.message, "error"); return; }
+  const revision = plannerState.revision;
+  plannerState.record = null; plannerState.applied = null; $("plannerReview").hidden = true;
+  plannerState.busy = true; renderPlannerControls();
+  plannerStatus(path.endsWith("/analyze") ? "Analyzing query…" : "Preparing plan…");
+  try {
+    const result = await api(path, {...input, ...extra});
+    if (revision !== plannerState.revision) return;
+    if (path.endsWith("/prompt")) {
+      $("plannerPrompt").value = result.prompt;
+      $("plannerPromptDetails").hidden = false; $("plannerPromptDetails").open = true;
+      $("plannerJsonDetails").open = true;
+      plannerStatus("Copy the prompt to Gemini web, then paste its JSON plan below.");
+    } else {
+      plannerState.record = result; plannerState.applied = null;
+      $("plannerReview").hidden = false;
+      $("plannerStep").innerHTML = result.integration.steps.map((step, i) => `<option value="${i}">${esc(step.scope || `Scene ${i + 1}`)}</option>`).join("");
+      renderPlannerStep();
+      plannerStatus("Plan validated. Review a scene and apply its settings.");
+    }
+  } catch (e) { if (revision === plannerState.revision) plannerStatus(e.message, "error"); }
+  finally { plannerState.busy = false; renderPlannerControls(); }
+}
+$("makePlannerPrompt").onclick = () => plannerRequest("/api/plan/prompt");
+$("importPlannerPlan").onclick = () => plannerRequest("/api/plan/import", {plan_json: $("plannerJson").value});
+$("analyzePlanner").onclick = () => plannerRequest("/api/plan/analyze");
+$("plannerApiFallback").onclick = () => {
+  if (plannerState.busy) return;
+  $("plannerSource").value = "manual"; invalidatePlanner(); renderPlannerControls();
+  return plannerRequest("/api/plan/prompt");
+};
+$("copyPlannerPrompt").onclick = async () => {
+  try { await navigator.clipboard.writeText($("plannerPrompt").value); plannerStatus("Prompt copied."); }
+  catch (_) { $("plannerPrompt").focus(); $("plannerPrompt").select(); plannerStatus("Press Ctrl+C to copy the selected prompt."); }
+};
+function renderPlannerStep() {
+  const record = plannerState.record;
+  if (!record) return;
+  plannerState.applied = null; plannerState.revision++;
+  const step = record.integration.steps[Number($("plannerStep").value)];
+  $("plannerStepSummary").textContent = step.summary.join(" · ");
+  $("plannerVisual").value = step.visual_query;
+  const ocr = step.ocr_options;
+  $("plannerRouteChoices").innerHTML = (ocr.length ? `<label class="planner-route">OCR<select id="plannerOcrChoice"><option value="">Off</option>${ocr.map(r => `<option value="${r.route_index}" ${r.available ? "" : "disabled"}>${esc(r.query_text)} · ${esc(r.basis)}</option>`).join("")}</select></label>` : "")
+    + step.od_groups.map((r, i) => `<label class="planner-route"><input type="checkbox" data-plan-od="${i}" ${r.default_selected ? "checked" : ""} ${r.available ? "" : "disabled"}>OD ≥ ${r.minimum_count ?? "?"}<select data-plan-label="${i}" ${r.available ? "" : "disabled"}>${r.labels.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join("")}</select></label>`).join("");
+  if ($("plannerOcrChoice")) {
+    const first = ocr.find(r => r.available && r.basis === "direct") || ocr.find(r => r.available);
+    $("plannerOcrChoice").value = first ? String(first.route_index) : "";
+  }
+  const notes = [...step.warnings, ...(record.warnings || []).map(w => w.message), ...record.integration.ambiguities,
+    ...step.deferred_routes.map(r => `${r.modality} / ${r.purpose}: ${r.status} — ${r.reason_vi}`),
+    ...(record.integration.temporal_relations.length ? ["Temporal relations are retained for review; this applies one scene, not an ordered sequence."] : [])];
+  $("plannerNotes").innerHTML = notes.length ? notes.map(t => `<p>${esc(t)}</p>`).join("") : "<p>No remaining checks in this scene.</p>";
+  $("plannerNotesDetails").open = !!step.deferred_routes.length;
+}
+$("plannerStep").onchange = renderPlannerStep;
+function plannerSelectionChanged() {
+  plannerState.applied = null; plannerState.revision++;
+  plannerStatus("Selection changed. Apply the plan again before searching.");
+}
+$("plannerVisual").oninput = plannerSelectionChanged;
+$("plannerRouteChoices").onchange = plannerSelectionChanged;
+$("applyPlannerPlan").onclick = async () => {
+  if (!plannerState.record || plannerState.busy) return;
+  const record = plannerState.record, revision = plannerState.revision;
+  const stepIndex = Number($("plannerStep").value), step = record.integration.steps[stepIndex];
+  let input;
+  try { input = plannerInput(); } catch (e) { plannerStatus(e.message, "error"); return; }
+  if (input.query !== record.query || input.task !== record.task) { invalidatePlanner(); return; }
+  const ocr = $("plannerOcrChoice")?.value;
+  const choices = [...$("plannerRouteChoices").querySelectorAll("[data-plan-od]:checked")].map(el => {
+    const i = Number(el.dataset.planOd);
+    return {route_index: step.od_groups[i].route_index,
+      label: $("plannerRouteChoices").querySelector(`[data-plan-label="${i}"]`).value};
+  });
+  plannerState.busy = true; renderPlannerControls();
+  try {
+    const applied = await api("/api/plan/apply", {...input, plan_id: record.request_id,
+      step: stepIndex, ocr_route: ocr ? Number(ocr) : null, od_choices: choices});
+    if (revision !== plannerState.revision) return;
+    applied.query = $("plannerVisual").value.trim();  // user-editable visual description
+    if (!applied.query) throw new Error("Enter the visual query for this scene.");
+    plannerState.applied = applied;
+    const e = applied.evidence;
+    $("useOcr").checked = e.use_ocr; $("ocrText").value = e.ocr_text;
+    $("useOd").checked = e.use_od; $("odObjects").value = e.objects;
+    $("ocrFold").checked = false; $("evidenceRequired").checked = false;
+    $("evidenceMode").value = "hybrid"; $("odConfidence").value = String(e.confidence);
+    plannerStatus(`Applied: ${applied.scope}. You can adjust OCR/OD in Search, then press Search.`, "applied");
+  } catch (e) { if (revision === plannerState.revision) plannerStatus(e.message, "error"); }
+  finally { plannerState.busy = false; renderPlannerControls(); }
+};
+
+function closeEvidenceSettings() {
+  $("evidenceControls").hidden = true;
+  $("evidenceToggle").setAttribute("aria-expanded", "false");
+}
+$("evidenceToggle").onclick = () => {
+  const opening = $("evidenceControls").hidden;
+  $("evidenceControls").hidden = !opening;
+  $("evidenceToggle").setAttribute("aria-expanded", String(opening));
+};
+$("evidenceClose").onclick = () => { closeEvidenceSettings(); $("evidenceToggle").focus(); };
+document.addEventListener("pointerdown", (event) => {
+  if (!$("evidenceControls").hidden && !$("evidenceControls").contains(event.target)
+      && !$("evidenceToggle").contains(event.target)) closeEvidenceSettings();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("evidenceControls").hidden) {
+    closeEvidenceSettings(); $("evidenceToggle").focus();
+  }
+});
+
+function selectedEvidence(text) {
+  if (!$("useOcr").checked && !$("useOd").checked) return null;
+  return {use_ocr: $("useOcr").checked, use_od: $("useOd").checked,
+    ocr_text: $("ocrText").value.trim() || text, objects: $("odObjects").value.trim(),
+    confidence: Number($("odConfidence").value), fold_accents: $("ocrFold").checked,
+    required: $("evidenceRequired").checked, mode: $("evidenceMode").value};
+}
+function renderEvidenceControls() {
+  const info = state.info?.evidence, modules = info?.modules || {};
+  const configuring = !!state.info?.preview;
+  for (const [id, module] of [["useOcr", "ocr"], ["useOd", "od"]]) {
+    $(id).disabled = !configuring && !modules[module];
+    if (!configuring && !modules[module]) $(id).checked = false;
+  }
+  $("evidenceStatus").textContent = info?.enabled
+    ? Object.entries(modules).map(([name, coverage]) => `${name.toUpperCase()}: ${coverage.frames} frames, ${coverage.videos} videos; ${coverage.missing_videos.length} videos missing`).join(" · ")
+    : "OCR/OD data is not loaded. Load local evidence to enable these options.";
+  if (configuring) {
+    $("evidenceStatus").textContent = "Configure OCR and OD below. Search will be available after loading the local indexes.";
+  }
+  $("odLabels").innerHTML = (info?.labels || []).map(l => `<option value="${esc(l.en)}">${esc(l.vi)}</option>`).join("");
+}
 function runText(text) {
   text = text.trim();
   if (!text) return;
   const s = settings();
-  const request = {query: text, method: s.method, fusion: s.method, weight_siglip: s.weight_siglip, collapse_shots: true, limit: s.limit};
+  let visual = text, reference = null, task = "kis";
+  if ($("usePlanner").checked) {
+    const applied = plannerState.applied;
+    if (!applied || applied.planner_ref.query !== text || applied.task !== $("plannerTask").value) {
+      $("query").value = text; autosize(); openPlannerSettings();
+      plannerStatus("Generate or validate a plan, then apply one scene before searching.", "error");
+      return;
+    }
+    visual = applied.query; reference = applied.planner_ref; task = applied.task;
+  }
+  const request = {query: visual, task, method: s.method, fusion: s.method, weight_siglip: s.weight_siglip, collapse_shots: true, limit: s.limit};
+  if (reference) request.planner_ref = reference;
+  const evidence = selectedEvidence(visual);
+  if (evidence) request.evidence = evidence;
   addHistory(text);
   return startTurn({kind: "text", label: {text}, request, run: async (signal) => ({data: await api("/api/search", request, signal), request, rounds: []})});
 }
@@ -805,7 +1097,8 @@ function cardHtml(item, i, turn, stars) {
   const star = stars && item.moment
     ? `<button class="star" type="button" data-row="${item.row}" aria-pressed="${state.liked.has(item.row)}" aria-label="Mark as relevant: ${esc(item.video_id)} at ${esc(item.clock)}">${ic("star")}</button>` : "";
   const range = m ? `<div class="range">${m.range}${m.dur ? `<small>${m.dur}</small>` : ""}</div>` : `<div class="range">Shot ${item.shot}</div>`;
-  const line = m ? m.match : (item.rank ? `SigLIP rank ${item.rank.siglip} · BEiT-3 rank ${item.rank.beit3}` : "");
+  const visualLine = m ? m.match : (item.rank ? `SigLIP rank ${item.rank.siglip} · BEiT-3 rank ${item.rank.beit3}` : "");
+  const line = item.evidence_ranks ? `Matched sources: ${Object.keys(item.evidence_ranks).join(", ")}` : visualLine;
   return `<article class="rcard" data-i="${i}" data-t="${turn.id}" tabindex="0" aria-label="Result ${i + 1}: ${esc(item.video_id)}">
     <div class="thumbwrap">${cardImg(item)}<span class="rank">#${i + 1}</span>${star}</div>
     <div class="rbody"><div class="rtitle"><span class="vid" title="${esc(item.video_id)}">${esc(item.video_id)}</span><span class="when">${esc(item.clock)}</span></div>${range}${line ? `<p class="rline">${esc(line)}</p>` : ""}</div></article>`;
@@ -842,6 +1135,12 @@ function assistant(t) {
     return `<div class="collapsed"><div><b>${plural(n, noun)}</b> <span>${took}</span></div><button class="btn sm" type="button" data-expand="${t.id}">View results</button></div>`;
   }
   const bits = [took];
+  if (q.planner_ref) bits.push(`Planner · ${q.planner_scope} · visual: ${q.applied_visual_query}`);
+  if (q.evidence) {
+    if (q.evidence.use_ocr) bits.push(`OCR: “${q.evidence.ocr_text}”${q.evidence.fold_accents ? " (ignore accents)" : ""}`);
+    if (q.evidence.use_od) bits.push(`OD: ${q.evidence.objects.map(([label, count]) => `${label} × ${count}`).join(", ")}, score ≥ ${q.evidence.confidence}`);
+    bits.push(`${q.evidence.mode}${q.evidence.required || q.evidence.mode === "only" ? ", all conditions required" : ", prefer matching evidence"} · matches on the displayed frame`);
+  }
   if (PRF_METHODS.includes(q.method) && q.prf_applied !== undefined) bits.push(q.prf_applied ? "Feedback applied" : "Feedback skipped, the top results were not confident enough");
   if (!(q.parts && q.parts.length) && PARTS_METHODS.includes(q.method) && t.kind === "text") bits.push("No scenes found, searched as one sentence");
   if (!n) return `<div><p class="lead">No matching moments</p><p class="ameta">Try a different description or a different mode.</p></div>`;
@@ -1092,6 +1391,12 @@ function renderDetail() {
   const rows = [["Video", `<span class="mono">${esc(item.video_id)}</span>`], ["Time", `${esc(item.clock)} <span class="dim">(${item.time} s)</span>`]];
   if (m) rows.push(["Moment", `<span class="nw">${m.range}</span>${m.dur ? ` <span class="nw dim">(${m.dur})</span>` : ""}`]);
   if (m && m.match) rows.push(["Match", esc(m.match)]);
+  const evidence = item.evidence;
+  if (evidence) {
+    rows.push(["OCR", evidence.ocr ? `<b>${esc(evidence.ocr.status)}</b><pre class="evidence-text">${esc(evidence.ocr.text || "(no text)")}</pre>` : "Not available for this frame"]);
+    rows.push(["OD (stored detections)", evidence.od ? `${esc(evidence.od.status)}<br>${(evidence.od.objects || []).map(o => `${esc(o.label_en)} / ${esc(o.label_vi)} × ${o.count} (max ${o.confidence})`).join("<br>") || "No detections"}` : "Not available for this frame"]);
+  }
+  if (item.evidence_ranks) rows.push(["Matching sources", esc(Object.keys(item.evidence_ranks).join(", "))]);
   rows.push(["Shot", String(item.shot)], ["Keyframe ID", `<span class="mono dim">${esc(item.frame_uid)}</span>`]);
   const likedNow = state.liked.has(item.row);
   const starHere = turn.id === state.expanded && canStar(turn) && index != null && !!results[index].moment;
@@ -1222,7 +1527,8 @@ $("composer").addEventListener("submit", (e) => {
   if (state.busy) return;
   const text = $("query").value;
   if (!text.trim()) return;
-  $("query").value = ""; autosize();
+  if (!$("usePlanner").checked) $("query").value = "";
+  autosize();
   runText(text);
 });
 $("send").addEventListener("click", () => { if (state.busy && state.abort) state.abort.abort(); });  // while searching, the send button stops the search
@@ -1244,7 +1550,7 @@ async function boot() {
   $("query").focus();
   try {
     state.info = await (await fetch("/api/info")).json();
-    renderSuggest();
+    renderSuggest(); renderEvidenceControls(); renderPlannerControls();
   } catch (err) { /* statusLine reports that the server is not connected */ }
 }
 boot();

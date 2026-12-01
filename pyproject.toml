@@ -11,6 +11,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = ["huggingface-hub>=0.35,<2", "pandas>=2.2,<3", "pyarrow>=17,<22"]
 
 [project.optional-dependencies]
+planner = ["pydantic>=2.13.5,<3", "httpx>=0.28,<1", "python-dotenv>=1,<2"]
 # Local index and search. torch makes full-corpus scoring ~20x faster on CPU (optional).
 retrieval = ["faiss-cpu>=1.9,<2", "numpy>=1.26,<3", "safetensors>=0.4,<1", "torch>=2.4,<3"]
 dev = [

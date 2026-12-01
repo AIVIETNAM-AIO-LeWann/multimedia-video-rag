@@ -54,3 +54,12 @@ dùng chung id này.
 Ưu tiên thêm cột theo hướng tương thích. Tăng `schema_version` khi đổi tên, kiểu,
 identity hoặc ý nghĩa dữ liệu. Reader phải từ chối major version tương lai thay vì tự
 đoán. Luôn lưu input revision và model revision/checksum.
+
+## OD/OCR bổ sung cho Kairos UI
+
+Sidecar `indexes/evidence` có `manifest.json` schema 1 và `evidence.sqlite`.
+Dữ liệu giữ riêng khỏi visual schema 3. Manifest ràng buộc nguồn keyframe,
+frame mapping của visual index, hash SQLite/Parquet/marker và coverage từng module.
+Reader từ chối sidecar của index khác. Input gồm OD schema 2 và OCR schema 1/6.
+Chi tiết cột, marker, kiểm tra và query semantics trong
+[luồng tích hợp OD/OCR](od-ocr-integration.md).
