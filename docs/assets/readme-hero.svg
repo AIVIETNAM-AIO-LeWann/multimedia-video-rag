@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="228" viewBox="0 0 1040 228" role="img" aria-labelledby="title desc">
+<title id="title">Multimedia Video RAG — Video, Vision, Language</title>
+<desc id="desc">Minh họa robot cuộn phim, kính lúp, tên lửa và kho dữ liệu trên nền xanh tím. Đây là hình trang trí cho dự án truy hồi video.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#10172f"/><stop offset=".52" stop-color="#1e1644"/><stop offset="1" stop-color="#111f3e"/></linearGradient>
+ <linearGradient id="rainbow"><stop stop-color="#34ddff"/><stop offset=".33" stop-color="#a78bfa"/><stop offset=".66" stop-color="#ff78c4"/><stop offset="1" stop-color="#ffd45c"/></linearGradient>
+ <linearGradient id="robot" x2="1" y2="1"><stop stop-color="#6ff6ff"/><stop offset="1" stop-color="#3aa1ff"/></linearGradient>
+ <linearGradient id="lens" x2="1" y2="1"><stop stop-color="#a1fcff"/><stop offset="1" stop-color="#49bfff"/></linearGradient>
+ <linearGradient id="db" x2="1" y2="1"><stop stop-color="#ffe581"/><stop offset="1" stop-color="#ffad45"/></linearGradient>
+ <radialGradient id="haze"><stop stop-color="#ba5fff" stop-opacity=".19"/><stop offset="1" stop-color="#ba5fff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1040" height="228" fill="url(#bg)"/>
+<rect x="1.5" y="1.5" width="1037" height="225" rx="17" fill="none" stroke="url(#rainbow)" stroke-opacity=".75" stroke-width="3"/>
+<ellipse cx="520" cy="100" rx="450" ry="165" fill="url(#haze)"/>
+<path d="M0 185 Q180 135 340 188 T680 185 T1040 175" fill="none" stroke="#7365dd" stroke-width="1" opacity=".4"/>
+<path d="M0 195 Q180 145 340 198 T680 195 T1040 185" fill="none" stroke="#40c8ff" stroke-width="1" opacity=".22"/>
+<g fill="#6b70a3" opacity=".55">
+ <circle cx="37" cy="46" r="2"/><circle cx="200" cy="30" r="2"/><circle cx="248" cy="197" r="2"/><circle cx="743" cy="33" r="2"/><circle cx="1001" cy="70" r="2"/><circle cx="843" cy="201" r="2"/>
+</g>
+<g stroke="#ffd66d" stroke-width="2.5" stroke-linecap="round" opacity=".9">
+ <path d="M207 62v10m-5-5h10"/><path d="M973 35v10m-5-5h10"/>
+</g>
+<g transform="translate(62 50.00)">
+ <ellipse cx="72" cy="149" rx="63" ry="8" fill="#080c22" opacity=".5"/>
+ <path d="M71 23V9" stroke="#a795ff" stroke-width="5" stroke-linecap="round"/>
+ <circle cx="71" cy="7" r="7" fill="#ff87cf" stroke="#2b2450" stroke-width="3"/>
+ <circle cx="44" cy="29" r="21" fill="#b6a1ff" stroke="#1a2546" stroke-width="4"/>
+ <circle cx="99" cy="29" r="21" fill="#ffbe69" stroke="#1a2546" stroke-width="4"/>
+ <g fill="#332e61"><circle cx="44" cy="19" r="4"/><circle cx="35" cy="34" r="4"/><circle cx="52" cy="34" r="4"/><circle cx="99" cy="19" r="4"/><circle cx="90" cy="34" r="4"/><circle cx="107" cy="34" r="4"/></g>
+ <path d="M26 85L8 98" stroke="#85c7ff" stroke-width="8" stroke-linecap="round"/>
+ <circle cx="8" cy="99" r="8" fill="#a998ff"/>
+ <g transform="rotate(0.00 118 80)"><path d="M115 83L135 66L137 51" fill="none" stroke="#85c7ff" stroke-width="8" stroke-linecap="round"/><circle cx="138" cy="48" r="9" fill="#ffcb72"/><path d="M133 40l-3-5m10 5v-7m5 10l5-4" stroke="#ffcb72" stroke-width="4" stroke-linecap="round"/></g>
+ <rect x="22" y="45" width="99" height="87" rx="22" fill="url(#robot)" stroke="#192c4b" stroke-width="4"/>
+ <rect x="32" y="58" width="79" height="53" rx="15" fill="#172c50"/>
+ <g transform="translate(0 0)"><ellipse cx="55" cy="77" rx="6" ry="8.00" fill="#7ff7f0"/><ellipse cx="88" cy="77" rx="6" ry="8.00" fill="#7ff7f0"/></g>
+ <path d="M60 94Q72 104 84 94" fill="none" stroke="#ffba7c" stroke-width="3" stroke-linecap="round"/>
+ <ellipse cx="43" cy="91" rx="5" ry="3" fill="#fd80bd" opacity=".75"/><ellipse cx="101" cy="91" rx="5" ry="3" fill="#fd80bd" opacity=".75"/>
+ <rect x="53" y="118" width="37" height="5" rx="2.5" fill="#e4fcff" opacity=".9"/>
+ <path d="M47 132v10m48-10v10" stroke="#a998ff" stroke-width="9" stroke-linecap="round"/>
+ <path d="M39 145h17m31 0h17" stroke="#b6a5ff" stroke-width="9" stroke-linecap="round"/>
+</g>
+<g font-family="DejaVu Sans,Arial,sans-serif" text-anchor="middle">
+ <text x="482" y="68" fill="#a8f2ff" font-size="13" font-weight="700" letter-spacing="3">MULTIMODAL VIDEO RETRIEVAL</text>
+ <text x="482" y="112" fill="#faf6ff" font-size="29" font-weight="800">VIDEO + VISION + LANGUAGE</text>
+ <text x="482" y="146" fill="#d0c8ee" font-size="16">Tìm đúng khoảnh khắc từ một câu mô tả.</text>
+</g>
+<g transform="translate(375 169)">
+ <rect width="70" height="5" rx="2.5" fill="#47e5f3"/><rect x="82" width="70" height="5" rx="2.5" fill="#ba8cff"/><rect x="164" width="70" height="5" rx="2.5" fill="#ff83c8"/>
+</g>
+<g transform="translate(776 51.00) rotate(-14 30 30)">
+ <ellipse cx="42" cy="105" rx="44" ry="6" fill="#080c22" opacity=".35"/>
+ <path d="M52 59L74 88" stroke="#663d98" stroke-width="20" stroke-linecap="round"/>
+ <path d="M52 59L74 88" stroke="#ff8fcb" stroke-width="13" stroke-linecap="round"/>
+ <circle cx="33" cy="36" r="32" fill="#ffb2dc" stroke="#332552" stroke-width="4"/>
+ <circle cx="33" cy="36" r="24" fill="url(#lens)" stroke="#ef6bc3" stroke-width="3"/>
+ <path d="M18 29Q23 19 34 19" stroke="white" stroke-width="5" stroke-linecap="round" fill="none" opacity=".75"/>
+ <path d="M26 47Q34 52 42 44" fill="none" stroke="#285180" stroke-width="2.5" stroke-linecap="round"/>
+ <circle cx="26" cy="36" r="2.5" fill="#285180"/><circle cx="42" cy="36" r="2.5" fill="#285180"/>
+</g>
+<g transform="translate(924 94.00)">
+ <ellipse cx="31" cy="83" rx="36" ry="6" fill="#080c22" opacity=".4"/>
+ <path d="M0 16V62C0 82 63 82 63 62V16Z" fill="url(#db)" stroke="#40315c" stroke-width="3"/>
+ <ellipse cx="31.5" cy="16" rx="31.5" ry="13" fill="#ffec9b" stroke="#40315c" stroke-width="3"/>
+ <path d="M1 37C7 52 55 52 62 37M1 56C7 71 55 71 62 56" fill="none" stroke="#e89040" stroke-width="3"/>
+ <circle cx="20" cy="31" r="3" fill="#4b3971"/><circle cx="43" cy="31" r="3" fill="#4b3971"/>
+ <path d="M26 38Q32 42 38 38" fill="none" stroke="#4b3971" stroke-width="2" stroke-linecap="round"/>
+ <circle cx="51" cy="60" r="5" fill="#66f7c2" stroke="#397f74" stroke-width="2"/>
+</g>
+<g transform="translate(858 151.94) rotate(22)">
+ <path d="M9 38Q-2 57 7 67Q23 60 25 40" fill="#ffbf5f" transform="translate(0 -0.00) scale(1 1.000)"/>
+ <path d="M8 42Q4 56 12 59Q20 50 19 42" fill="#ff6b9f"/>
+ <path d="M2 29L-6 45L9 42M23 29L31 45L16 42" fill="#9679ff" stroke="#302752" stroke-width="2"/>
+ <path d="M3 40V20Q5 7 13 0Q23 9 24 20V40Z" fill="#e7d9ff" stroke="#362752" stroke-width="3"/>
+ <path d="M8 6L13 0L19 7Z" fill="#ff88c8"/>
+ <circle cx="13" cy="23" r="6" fill="#56dcef" stroke="#8b67d0" stroke-width="2"/>
+ <path d="M7 42h14" stroke="#9474dc" stroke-width="4" stroke-linecap="round"/>
+</g>
+</svg>

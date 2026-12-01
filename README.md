@@ -1,18 +1,32 @@
 <div align="center">
 
-# Multimedia Video RAG
+# 🎬 Multimedia Video RAG
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme-hero.svg">
+  <img src="docs/assets/readme-hero.gif" width="1040" alt="Robot cuộn phim vẫy tay cùng kính lúp, tên lửa và kho dữ liệu hoạt hình — Video, Vision, Language.">
+</picture>
 
 **Tìm kiếm khoảnh khắc video từ mô tả ngôn ngữ tự nhiên**
 
 Ingest trên Colab/Kaggle · Artifact có thể kiểm chứng · Truy hồi và đánh giá cục bộ
 
-![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white) ![FAISS](https://img.shields.io/badge/Vector_search-FAISS-167D8D) ![SQLite](https://img.shields.io/badge/Metadata-SQLite-003B57?logo=sqlite&logoColor=white) ![Runtime](https://img.shields.io/badge/GPU-Colab_%2F_Kaggle-F9AB00)
+<p>
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-FFD43B?style=for-the-badge&amp;logo=python&amp;logoColor=white&amp;labelColor=306998">
+  <img alt="FAISS vector search" src="https://img.shields.io/badge/Vector_search-FAISS-FF63C5?style=for-the-badge&amp;labelColor=9B2389">
+  <img alt="SQLite metadata" src="https://img.shields.io/badge/Metadata-SQLite-26D9E8?style=for-the-badge&amp;logo=sqlite&amp;logoColor=white&amp;labelColor=066B86">
+</p>
+<p>
+  <img alt="GPU Colab" src="https://img.shields.io/badge/GPU-Colab-FFCA28?style=for-the-badge&amp;logo=googlecolab&amp;logoColor=white&amp;labelColor=E66700">
+  <img alt="GPU Kaggle" src="https://img.shields.io/badge/GPU-Kaggle-3CCBFF?style=for-the-badge&amp;logo=kaggle&amp;logoColor=white&amp;labelColor=0968C7">
+  <img alt="Hugging Face artifacts" src="https://img.shields.io/badge/Artifacts-Hugging_Face-BE92FF?style=for-the-badge&amp;logo=huggingface&amp;logoColor=FFD43B&amp;labelColor=6F3ABA">
+</p>
 
-[Bắt đầu](#quickstart) · [Luồng ingest](#offline) · [Tìm kiếm](#retrieval) · [Artifact](#artifacts) · [Tài liệu](#documentation)
+[🚀 Bắt đầu](#quickstart) · [🎞️ Luồng ingest](#offline) · [🔎 Tìm kiếm](#retrieval) · [📦 Artifact](#artifacts) · [📚 Tài liệu](#documentation)
 
 </div>
 
-Kho mã nghiên cứu truy hồi video **AIC 2026**: trích keyframe, tạo đặc trưng đa phương thức, kiểm tra artifact và thử nghiệm tìm kiếm theo khoảnh khắc. Các job GPU chạy trên cloud; index, giao diện xem keyframe và công cụ đánh giá chạy local.
+Kho mã nghiên cứu **truy hồi video đa phương thức**: trích keyframe, xây dựng đặc trưng, kiểm tra artifact và thử nghiệm tìm kiếm theo khoảnh khắc. Các job GPU chạy trên cloud; index, giao diện xem keyframe và công cụ đánh giá chạy local.
 
 ### Chọn đúng nhánh
 
