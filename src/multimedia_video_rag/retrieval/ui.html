@@ -436,6 +436,15 @@ button { cursor: pointer; }
 .mp-range::-moz-range-thumb { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.3); }
 .mp-desc { margin: 8px 4px 4px; color: var(--muted); font-size: 13px; text-wrap: pretty; }
 .mp-back .tx b { font-family: var(--serif); font-size: 18px; }
+/* Sign-in */
+.login { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px; background: var(--background); }
+.login form { width: min(100%, 22rem); display: flex; flex-direction: column; gap: 16px; }
+.login h2 { margin: 0 0 8px; font-family: var(--serif); font-size: 40px; font-weight: 500; text-align: center; letter-spacing: -0.01em; }
+.field { display: flex; flex-direction: column; gap: 6px; font-weight: 500; }
+.field input { height: 44px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); font-size: 16px; font-weight: 400; outline: none; transition: border-color 0.15s, box-shadow 0.15s; }
+.field input:focus { border-color: var(--border-focus); box-shadow: 0 0 0 2px var(--ring-focus); }
+.login .btn { width: 100%; min-height: 44px; }
+.login .msg { min-height: 20px; margin: 0; color: var(--error-text); font-size: 13px; text-align: center; }
 </style>
 </head>
 <body>
@@ -466,6 +475,7 @@ button { cursor: pointer; }
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></symbol>
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
 </svg>
 
@@ -532,6 +542,15 @@ button { cursor: pointer; }
     </div>
   </main>
 </div>
+<div id="login" class="login" hidden>
+  <form id="loginForm" autocomplete="on">
+    <h2>Kairos</h2>
+    <label class="field">Username<input id="loginUser" name="username" type="text" autocomplete="username" required></label>
+    <label class="field">Password<input id="loginPass" name="password" type="password" autocomplete="current-password" required></label>
+    <p id="loginMsg" class="msg" role="alert"></p>
+    <button id="loginBtn" class="btn primary" type="submit">Sign in</button>
+  </form>
+</div>
 <input id="imgFile" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1">
 
 <div id="detailModal" class="modal" hidden><div class="mscrim"></div><div id="detailDlg" class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="dTitle" tabindex="-1"></div></div>
@@ -574,7 +593,7 @@ const EXAMPLES = [
   "a woman opens a door, then she walks into a kitchen",
 ];
 const MAX_IMAGE_BYTES = 8000000;  // the encoder server rejects larger images
-const ADMIN = {name: "Admin", role: "Administrator", initials: "AD"};
+const ADMIN = {name: "", role: "", initials: ""};  // filled from /api/me after sign-in
 
 const state = {
   info: null,
@@ -591,6 +610,7 @@ let seq = 0;
 /* ---------- server calls ---------- */
 async function api(path, body, signal) {
   const res = await fetch(path, {method: "POST", body: JSON.stringify(body), signal});
+  if (res.status === 401 && path !== "/api/login") { location.reload(); throw new Error("Session ended"); }  // back to the sign-in form
   const data = await res.json().catch(() => ({error: `Server returned ${res.status}`}));
   if (!res.ok) throw new Error(data.error || `Server returned ${res.status}`);
   return data;
@@ -993,13 +1013,14 @@ const resolvedTheme = () => state.theme || (darkQuery.matches ? "dark" : "light"
 function applyTheme() { document.documentElement.dataset.theme = resolvedTheme(); }
 darkQuery.addEventListener("change", applyTheme);
 const setTheme = (v) => { state.theme = v; store.set("mm.theme", v); applyTheme(); };
-$("acct").querySelector(".avatar").textContent = ADMIN.initials;
 $("acct").onclick = () => openPop($("acct"), [
   {header: true},
   {divider: true},
   {label: "Settings", icon: "settings", pick: openSettings},
   {divider: true},
   {label: "Appearance", desc: resolvedTheme() === "dark" ? "Dark. Switch to light" : "Light. Switch to dark", icon: resolvedTheme() === "dark" ? "moon" : "sun", pick: () => setTheme(resolvedTheme() === "dark" ? "light" : "dark")},
+  {divider: true},
+  {label: "Log out", icon: "logout", pick: logout},
 ], "right");
 
 /* ---------- dialogs: open, close, motion ---------- */
@@ -1239,13 +1260,49 @@ document.addEventListener("scroll", (e) => {  // scrollbars darken while scrolli
 }, true);
 window.matchMedia("(max-width: 1023px)").addEventListener("change", () => { state.drawer = false; renderSidebar(); });
 
-async function boot() {
-  applyTheme(); renderAll(); renderSuggest(); autosize();
+/* ---------- sign-in ---------- */
+function setAdmin(me) {
+  ADMIN.name = me.name; ADMIN.role = me.role;
+  const words = me.name.split(/\s+/);
+  ADMIN.initials = (words.length > 1 ? words.map((w) => w[0]).join("") : me.name).slice(0, 2).toUpperCase();
+  $("acct").querySelector(".avatar").textContent = ADMIN.initials;
+}
+async function logout() {
+  await fetch("/api/logout", {method: "POST", body: "{}"}).catch(() => {});
+  location.reload();
+}
+function showLogin() {
+  $("app").inert = true;
+  $("login").hidden = false;
+  $("loginUser").focus();
+}
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("loginBtn"), msg = $("loginMsg");
+  btn.disabled = true; msg.textContent = "";
+  try {
+    const me = await api("/api/login", {username: $("loginUser").value.trim(), password: $("loginPass").value});
+    $("login").hidden = true; $("app").inert = false; $("loginPass").value = "";
+    await start(me);
+  } catch (err) {
+    msg.textContent = err.message;
+    $("loginPass").select();
+  } finally { btn.disabled = false; }
+});
+
+async function start(me) {
+  setAdmin(me);
+  renderAll(); renderSuggest(); autosize();
   $("query").focus();
   try {
     state.info = await (await fetch("/api/info")).json();
     renderSuggest();
-  } catch (err) { /* statusLine reports that the server is not connected */ }
+  } catch (err) { /* encoderText reports that the server is not connected */ }
+}
+async function boot() {
+  applyTheme();
+  const res = await fetch("/api/me").catch(() => null);
+  if (res && res.ok) start(await res.json()); else showLogin();
 }
 boot();
 </script>

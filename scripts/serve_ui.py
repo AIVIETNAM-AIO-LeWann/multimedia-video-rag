@@ -18,6 +18,10 @@ tie) is appended to ``--votes`` with the hidden assignment; scripts/analyze_vote
 
     $env:ENCODER_KEY = "..."
     uv run python scripts/serve_ui.py --encoder-url https://xxx.trycloudflare.com
+
+The page needs a sign-in: user ``admin`` with the password from ``--admin-password`` or the
+``KAIROS_ADMIN_PASSWORD`` environment variable (a random one is printed at start-up when neither
+is set). Every /api and /img route answers 401 without a session.
 """
 
 from __future__ import annotations
@@ -33,10 +37,12 @@ import threading
 import time
 from datetime import UTC, datetime
 from http import HTTPStatus
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from multimedia_video_rag.retrieval.auth import COOKIE, SESSION_SECONDS, Auth, Locked
 from multimedia_video_rag.retrieval.keyframe_images import KeyframeImages
 from multimedia_video_rag.retrieval.llm_structure import GeminiStructurer
 from multimedia_video_rag.retrieval.methods import METHODS, MethodRunner
@@ -126,6 +132,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8800)
+    parser.add_argument(
+        "--admin-password",
+        default=os.environ.get("KAIROS_ADMIN_PASSWORD", ""),
+        help="Password of the admin account (default: KAIROS_ADMIN_PASSWORD, else random).",
+    )
     args = parser.parse_args()
     if args.queries is None and DEFAULT_SHEET.is_file():
         args.queries = DEFAULT_SHEET
@@ -561,23 +572,59 @@ class App:
         return {"saved": str(path), **record}
 
 
-def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
+ADMIN = {"name": "Admin", "role": "Administrator"}
+PUBLIC_POST = ("/api/login", "/api/logout")
+
+
+def make_handler(app: App, auth: Auth | None = None) -> type[BaseHTTPRequestHandler]:
+    """auth=None serves without sign-in (tests only); main() always passes an Auth."""
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args) -> None:
             pass
 
-        def send_body(self, status: int, body: bytes, content_type: str, cache: bool = False):
+        def send_body(
+            self,
+            status: int,
+            body: bytes,
+            content_type: str,
+            cache: bool = False,
+            headers: dict[str, str] | None = None,
+        ):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             if cache:
-                self.send_header("Cache-Control", "max-age=86400")
+                # private: an image must not be served to someone who has not signed in
+                self.send_header("Cache-Control", "private, max-age=86400")
+            for name, value in (headers or {}).items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(body)
 
-        def send_json(self, payload: dict, status: int = HTTPStatus.OK) -> None:
+        def send_json(
+            self, payload: dict, status: int = HTTPStatus.OK, headers: dict[str, str] | None = None
+        ) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-            self.send_body(status, body, "application/json; charset=utf-8")
+            self.send_body(status, body, "application/json; charset=utf-8", headers=headers)
+
+        def token(self) -> str | None:
+            cookie = SimpleCookie(self.headers.get("Cookie", ""))
+            return cookie[COOKIE].value if COOKIE in cookie else None
+
+        def signed_in(self) -> bool:
+            return auth is None or auth.valid(self.token())
+
+        def refuse(self) -> bool:
+            """Answer 401 and return True when the request needs a session it does not have."""
+            if self.signed_in():
+                return False
+            self.send_json({"error": "Sign in required"}, HTTPStatus.UNAUTHORIZED)
+            return True
+
+        def session_cookie(self, token: str, max_age: int) -> dict[str, str]:
+            flags = "HttpOnly; SameSite=Strict; Path=/"
+            return {"Set-Cookie": f"{COOKIE}={token}; {flags}; Max-Age={max_age}"}
 
         def do_GET(self) -> None:
             url = urlparse(self.path)
@@ -586,6 +633,10 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 if url.path == "/":
                     body = PAGE.read_bytes()
                     self.send_body(HTTPStatus.OK, body, "text/html; charset=utf-8")
+                elif self.refuse():
+                    return
+                elif url.path == "/api/me":
+                    self.send_json(ADMIN)
                 elif url.path == "/api/info":
                     self.send_json(app.info())
                 elif url.path == "/api/context":
@@ -611,9 +662,29 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     {"error": "request body too large"}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE
                 )
                 return
+            if self.path not in PUBLIC_POST and not self.signed_in():
+                self.rfile.read(
+                    length
+                )  # read the body before answering, or the client sees a reset
+                self.refuse()
+                return
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
-                if self.path == "/api/search":
+                if not isinstance(body, dict):
+                    raise ValueError("request body must be a JSON object")
+                if self.path == "/api/login" and auth is not None:
+                    token = auth.login(str(body.get("username", "")), str(body.get("password", "")))
+                    if token is None:
+                        self.send_json(
+                            {"error": "Incorrect username or password"}, HTTPStatus.UNAUTHORIZED
+                        )
+                    else:
+                        self.send_json(ADMIN, headers=self.session_cookie(token, SESSION_SECONDS))
+                elif self.path == "/api/logout":
+                    if auth is not None:
+                        auth.logout(self.token())
+                    self.send_json({"ok": True}, headers=self.session_cookie("", 0))
+                elif self.path == "/api/search":
                     self.send_json(app.search(body))
                 elif self.path == "/api/similar":
                     self.send_json(app.similar(body))
@@ -631,6 +702,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     self.send_json(app.vote(body))
                 else:
                     self.send_json({"error": "not found"}, HTTPStatus.NOT_FOUND)
+            except Locked as error:
+                self.send_json({"error": str(error)}, HTTPStatus.TOO_MANY_REQUESTS)
             except RemoteEncoderError as error:
                 self.send_json({"error": str(error)}, HTTPStatus.BAD_GATEWAY)
             except (KeyError, ValueError, IndexError) as error:
@@ -649,7 +722,11 @@ def main() -> int:
         f"{info['images_downloaded']} videos | encoder: {info['encoder']}",
         flush=True,
     )
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(app))
+    password = args.admin_password
+    if not password:
+        password = secrets.token_urlsafe(9)
+        print(f"Sign in as admin with password: {password}", flush=True)
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(app, Auth(password)))
     print(f"Open http://{args.host}:{args.port}  (Ctrl+C to stop)", flush=True)
     with contextlib.suppress(KeyboardInterrupt):
         server.serve_forever()

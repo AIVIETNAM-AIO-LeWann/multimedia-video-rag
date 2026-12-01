@@ -155,3 +155,7 @@ trên phải cho biết encoder: "Encoder trực tuyến" hoặc "Chỉ dùng b�
 ## Bố cục giao diện (2026-11-21, bản chat)
 
 Giao diện tiếng Anh, tên **Kairos**, bố cục kiểu ChatGPT desktop, bảng màu theo Claude. **Dải biểu tượng** luôn hiện ở cột ngoài cùng: nút đóng/mở thanh bên (có vạch ngăn), Home (về New search), History (mở tìm trong lịch sử), Dataset (số video, keyframe, trạng thái encoder), Help (phím tắt), ảnh đại diện Admin. Menu Admin: Settings (số kết quả) và Appearance (đổi sáng/tối). Thanh bên: New search và lịch sử. Ô soạn: "+" tải ảnh lên và một nút mở bảng gộp **model** (Both encoders / SigLIP 2 / BEiT-3) với **mode** (thanh trượt 5 mức: Frames, Moments, Scenes, Full, Deep; Deep = Full + PRF). Admin là danh tính hiển thị, chưa có đăng nhập thật. Font Newsreader và DM Sans, gần với bộ chữ của Claude nhưng không phải chính nó.
+
+## Đăng nhập
+
+Trang cần đăng nhập: tài khoản `admin`, mật khẩu lấy từ `--admin-password` hoặc biến môi trường `KAIROS_ADMIN_PASSWORD`; nếu không đặt thì server tạo mật khẩu ngẫu nhiên và in ra khi khởi động. Phiên làm việc 12 giờ (cookie HttpOnly, SameSite=Strict, giữ trong bộ nhớ nên hết hiệu lực khi khởi động lại server), sai mật khẩu 5 lần thì khoá 30 giây. Mọi đường `/api/*` và `/img/*` trả 401 khi chưa đăng nhập; menu ảnh đại diện có Log out. Chỉ một tài khoản, mật khẩu giữ trong bộ nhớ (xem ghi chú trong `retrieval/auth.py`).
