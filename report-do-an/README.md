@@ -35,7 +35,8 @@ report-do-an/
 ├── references.tex            # Danh mục tài liệu tham khảo
 ├── script-thuyet-trinh-10-phut.md   # Kịch bản thuyết trình
 ├── build.ps1                 # Biên dịch ba lượt XeLaTeX
-├── bao-cao-do-an-kairos.pdf  # Bản PDF hoàn chỉnh của báo cáo
+├── DACS-KHDL_HK261_L01_2412939_PhamAnhQuoc_TruyHoiKhoanhKhacVideo.pdf
+│                             # Bản PDF hoàn chỉnh của báo cáo (bản nộp)
 └── *.png                     # Logo, khung hoa văn trang bìa, logo đầu trang
 ```
 
@@ -53,7 +54,7 @@ Tập lệnh chạy XeLaTeX ba lượt để ổn định mục lục, số tran
 `build/main.pdf` (khoảng 60 trang).
 
 > [!TIP]
-> Bản PDF đã biên dịch sẵn: [`bao-cao-do-an-kairos.pdf`](bao-cao-do-an-kairos.pdf).
+> Bản PDF đã biên dịch sẵn: [`DACS-KHDL_HK261_L01_2412939_PhamAnhQuoc_TruyHoiKhoanhKhacVideo.pdf`](DACS-KHDL_HK261_L01_2412939_PhamAnhQuoc_TruyHoiKhoanhKhacVideo.pdf).
 
 ## Quy ước trình bày
 

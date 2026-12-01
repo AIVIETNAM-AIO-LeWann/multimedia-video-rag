@@ -292,7 +292,7 @@ vectơ, chỉ mục, khóa truy cập và câu hỏi của Ban tổ chức đề
 
 ## Báo cáo đồ án
 
-**Bản PDF hoàn chỉnh:** [`report-do-an/bao-cao-do-an-kairos.pdf`](report-do-an/bao-cao-do-an-kairos.pdf)
+**Bản PDF hoàn chỉnh:** [`report-do-an/DACS-KHDL_HK261_L01_2412939_PhamAnhQuoc_TruyHoiKhoanhKhacVideo.pdf`](report-do-an/DACS-KHDL_HK261_L01_2412939_PhamAnhQuoc_TruyHoiKhoanhKhacVideo.pdf)
 
 Mã nguồn LaTeX của báo cáo nằm trong [`report-do-an/`](report-do-an/), gồm 6 chương, 23 hình, 21
 bảng, 2 thuật toán và 30 tài liệu tham khảo. Cách biên dịch: [report-do-an/README.md](report-do-an/README.md).
