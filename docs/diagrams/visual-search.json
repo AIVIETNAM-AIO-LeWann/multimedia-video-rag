@@ -1,0 +1,212 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Tìm kiếm visual trên web local · main",
+    "locale": "vi",
+    "output": ".archify/architecture-visual-search-20261201-194434/visual-search.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/AIVIETNAM-AIO-LeWann/multimedia-video-rag.git",
+      "revision": "ad404f0e985388c36b73d5a339bb677ddbbd4451"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "Query tiếng Anh",
+      "sublabel": "Web local · 127.0.0.1",
+      "sources": [
+        {
+          "path": "scripts/serve_ui.py",
+          "line": 59,
+          "end_line": 84
+        },
+        {
+          "path": "scripts/serve_ui.py",
+          "line": 188,
+          "end_line": 215
+        }
+      ]
+    },
+    {
+      "id": "query_vectors",
+      "type": "backend",
+      "label": "Chuẩn bị vector",
+      "sublabel": "Server hoặc file có sẵn",
+      "sources": [
+        {
+          "path": "scripts/serve_ui.py",
+          "line": 129,
+          "end_line": 140
+        },
+        {
+          "path": "scripts/serve_ui.py",
+          "line": 160,
+          "end_line": 169
+        }
+      ]
+    },
+    {
+      "id": "gpu_encoder",
+      "type": "cloud",
+      "label": "Encoder GPU",
+      "sublabel": "Colab / Kaggle",
+      "sources": [
+        {
+          "path": "src/multimedia_video_rag/retrieval/remote_encoder.py",
+          "line": 1,
+          "end_line": 5
+        },
+        {
+          "path": "src/multimedia_video_rag/retrieval/remote_encoder.py",
+          "line": 74,
+          "end_line": 110
+        }
+      ]
+    },
+    {
+      "id": "query_file",
+      "type": "database",
+      "label": "Query .npz",
+      "sublabel": "Đã encode đúng query",
+      "sources": [
+        {
+          "path": "scripts/serve_ui.py",
+          "line": 129,
+          "end_line": 140
+        },
+        {
+          "path": "src/multimedia_video_rag/retrieval/query_vectors.py",
+          "line": 60,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "visual_search",
+      "type": "backend",
+      "label": "Truy hồi visual",
+      "sublabel": "Fusion + gộp shot",
+      "sources": [
+        {
+          "path": "scripts/serve_ui.py",
+          "line": 188,
+          "end_line": 215
+        },
+        {
+          "path": "src/multimedia_video_rag/retrieval/system.py",
+          "line": 105,
+          "end_line": 165
+        }
+      ]
+    },
+    {
+      "id": "local_index",
+      "type": "database",
+      "label": "Index local",
+      "sublabel": "FAISS + SQLite",
+      "sources": [
+        {
+          "path": "src/multimedia_video_rag/retrieval/build.py",
+          "line": 1,
+          "end_line": 5
+        },
+        {
+          "path": "scripts/serve_ui.py",
+          "line": 92,
+          "end_line": 99
+        },
+        {
+          "path": "src/multimedia_video_rag/retrieval/system.py",
+          "line": 120,
+          "end_line": 136
+        }
+      ]
+    },
+    {
+      "id": "results",
+      "type": "frontend",
+      "label": "Keyframe kết quả",
+      "sublabel": "Xem ngữ cảnh / gán nhãn",
+      "sources": [
+        {
+          "path": "scripts/serve_ui.py",
+          "line": 171,
+          "end_line": 185
+        },
+        {
+          "path": "scripts/serve_ui.py",
+          "line": 207,
+          "end_line": 234
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "web-query",
+      "from": "web",
+      "to": "query_vectors",
+      "label": "query"
+    },
+    {
+      "id": "server-request",
+      "from": "query_vectors",
+      "to": "gpu_encoder",
+      "label": "có encoder URL"
+    },
+    {
+      "id": "server-vectors",
+      "from": "gpu_encoder",
+      "to": "query_vectors",
+      "label": "2 vector hợp lệ"
+    },
+    {
+      "id": "file-vectors",
+      "from": "query_file",
+      "to": "query_vectors",
+      "label": "không server"
+    },
+    {
+      "id": "query-search",
+      "from": "query_vectors",
+      "to": "visual_search",
+      "label": "vector"
+    },
+    {
+      "id": "index-search",
+      "from": "local_index",
+      "to": "visual_search",
+      "label": "frame + vector"
+    },
+    {
+      "id": "search-results",
+      "from": "visual_search",
+      "to": "results",
+      "label": "xếp hạng"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Chọn nguồn vector",
+      "items": [
+        "Có encoder URL: encode query qua HTTP và kiểm tra model/revision với index. Không có server: chỉ dùng query_id và nội dung khớp vector đã lưu; query mới bị từ chối.",
+        "File và server đều giữ vector SigLIP 2, BEiT-3 riêng; kiểm tra số chiều, revision và L2 norm."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Phạm vi sơ đồ",
+      "items": [
+        "Mô tả web visual trên main. CLI có các thử nghiệm ASR/caption/OD riêng; router LLM và OCR/OD của Kairos nằm trên nhánh feat/kairos-od-ocr.",
+        "Chưa biểu diễn kết quả benchmark hoặc một kiến trúc triển khai production."
+      ]
+    }
+  ]
+}

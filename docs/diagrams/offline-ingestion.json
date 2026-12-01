@@ -1,0 +1,228 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Phụ thuộc các job ingest · main",
+    "locale": "vi",
+    "output": ".archify/dataflow-offline-ingestion-20261201-194434/offline-ingestion.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/AIVIETNAM-AIO-LeWann/multimedia-video-rag.git",
+      "revision": "ad404f0e985388c36b73d5a339bb677ddbbd4451"
+    }
+  },
+  "stages": [
+    {
+      "label": "Video nguồn"
+    },
+    {
+      "label": "Khung hình / lời nói"
+    },
+    {
+      "label": "Đặc trưng trên ảnh"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "video",
+      "type": "cloud",
+      "label": "Video AIC",
+      "sublabel": "Hugging Face",
+      "stage": 0,
+      "row": 1,
+      "sources": [
+        {
+          "path": "notebooks/README.md",
+          "line": 14,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "keyframes",
+      "type": "database",
+      "label": "Keyframe",
+      "sublabel": "TransNetV2 + dedup",
+      "stage": 1,
+      "row": 1,
+      "sources": [
+        {
+          "path": "notebooks/README.md",
+          "line": 128,
+          "end_line": 135
+        },
+        {
+          "path": "docs/data-contracts.md",
+          "line": 10,
+          "end_line": 19
+        }
+      ]
+    },
+    {
+      "id": "speech",
+      "type": "backend",
+      "label": "ASR",
+      "sublabel": "ChunkFormer / Whisper",
+      "stage": 1,
+      "row": 4,
+      "sources": [
+        {
+          "path": "notebooks/README.md",
+          "line": 137,
+          "end_line": 145
+        }
+      ]
+    },
+    {
+      "id": "siglip",
+      "type": "backend",
+      "label": "SigLIP 2",
+      "sublabel": "Vector 1152 chiều",
+      "stage": 2,
+      "row": 0,
+      "sources": [
+        {
+          "path": "notebooks/README.md",
+          "line": 19,
+          "end_line": 20
+        },
+        {
+          "path": "docs/data-contracts.md",
+          "line": 42,
+          "end_line": 55
+        }
+      ]
+    },
+    {
+      "id": "beit",
+      "type": "backend",
+      "label": "BEiT-3",
+      "sublabel": "Vector 1024 chiều",
+      "stage": 2,
+      "row": 1,
+      "sources": [
+        {
+          "path": "notebooks/README.md",
+          "line": 19,
+          "end_line": 20
+        },
+        {
+          "path": "docs/data-contracts.md",
+          "line": 42,
+          "end_line": 55
+        }
+      ]
+    },
+    {
+      "id": "objects",
+      "type": "backend",
+      "label": "Object detection",
+      "sublabel": "WeDetect Large",
+      "stage": 2,
+      "row": 2,
+      "sources": [
+        {
+          "path": "notebooks/README.md",
+          "line": 147,
+          "end_line": 155
+        }
+      ]
+    },
+    {
+      "id": "caption",
+      "type": "backend",
+      "label": "Caption",
+      "sublabel": "BLIP-2 OPT 2.7B",
+      "stage": 2,
+      "row": 3,
+      "sources": [
+        {
+          "path": "notebooks/README.md",
+          "line": 21,
+          "end_line": 23
+        }
+      ]
+    },
+    {
+      "id": "ocr",
+      "type": "backend",
+      "label": "OCR · pilot",
+      "sublabel": "Hunyuan / PP-OCR",
+      "stage": 2,
+      "row": 4,
+      "sources": [
+        {
+          "path": "notebooks/README.md",
+          "line": 22,
+          "end_line": 23
+        },
+        {
+          "path": "docs/data-contracts.md",
+          "line": 57,
+          "end_line": 90
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "video-frames",
+      "from": "video",
+      "to": "keyframes",
+      "label": "shot / frame"
+    },
+    {
+      "id": "video-asr",
+      "from": "video",
+      "to": "speech",
+      "label": "audio video gốc"
+    },
+    {
+      "id": "frames-siglip",
+      "from": "keyframes",
+      "to": "siglip",
+      "label": "ảnh keyframe"
+    },
+    {
+      "id": "frames-beit",
+      "from": "keyframes",
+      "to": "beit",
+      "label": "ảnh keyframe"
+    },
+    {
+      "id": "frames-objects",
+      "from": "keyframes",
+      "to": "objects",
+      "label": "ảnh keyframe"
+    },
+    {
+      "id": "frames-caption",
+      "from": "keyframes",
+      "to": "caption",
+      "label": "ảnh keyframe"
+    },
+    {
+      "id": "frames-ocr",
+      "from": "keyframes",
+      "to": "ocr",
+      "label": "ảnh keyframe"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "violet",
+      "title": "Artifact riêng cho từng job",
+      "items": [
+        "Các job ghi Parquet, vector và success marker theo từng video vào dataset riêng. ASR dùng timeline video; các nhánh trên ảnh dùng frame_uid.",
+        "Hai vector visual thuộc hai không gian khác nhau. Không ghép vector hoặc so cosine chéo model."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Cách đọc trạng thái",
+      "items": [
+        "Đây là sơ đồ phụ thuộc notebook trên main, không phải một lượt chạy GPU hay kết quả benchmark. OCR đang ở preflight/pilot theo tài liệu của revision này."
+      ]
+    }
+  ]
+}

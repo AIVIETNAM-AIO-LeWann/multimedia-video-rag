@@ -1,256 +1,195 @@
+<div align="center">
+
 # Multimedia Video RAG
 
-Kho mã quản lý các tác vụ **ingest và trích xuất artifact offline** cho dữ liệu
-video AIC 2026. Các notebook đọc video hoặc keyframe từ Hugging Face, chạy suy
-luận trên GPU của Google Colab/Kaggle, kiểm tra kết quả và lưu artifact trở lại
-Hugging Face Hub theo một data contract thống nhất.
+**Tìm kiếm khoảnh khắc video từ mô tả ngôn ngữ tự nhiên**
 
-> [!IMPORTANT]
-> Dữ liệu offline đã ingest xong phần lớn; retrieval mới ở mức **thử nghiệm để
-> benchmark**. Kiến trúc retrieval hoàn chỉnh, vector database, fusion, reranking,
-> API, giao diện và hạ tầng triển khai vẫn chưa được chốt.
+Ingest trên Colab/Kaggle · Artifact có thể kiểm chứng · Truy hồi và đánh giá cục bộ
 
-## Phạm vi hiện tại
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white) ![FAISS](https://img.shields.io/badge/Vector_search-FAISS-167D8D) ![SQLite](https://img.shields.io/badge/Metadata-SQLite-003B57?logo=sqlite&logoColor=white) ![Runtime](https://img.shields.io/badge/GPU-Colab_%2F_Kaggle-F9AB00)
 
-Dự án đang thực hiện:
+[Bắt đầu](#quickstart) · [Luồng ingest](#offline) · [Tìm kiếm](#retrieval) · [Artifact](#artifacts) · [Tài liệu](#documentation)
 
-- phát hiện shot và chọn keyframe;
-- nhận dạng tiếng nói theo timeline video;
-- phát hiện đối tượng trên keyframe;
-- tạo visual embedding riêng cho từng model;
-- ingest image captioning bằng BLIP-2 và chuẩn bị notebook OCR bằng HunyuanOCR-1.5
-  (PP-OCRv6 medium giữ lại để đối chiếu);
-- kiểm tra schema, provenance và tính đầy đủ của artifact;
-- hỗ trợ chạy lại an toàn sau khi phiên Colab/Kaggle bị ngắt;
-- package thử nghiệm `multimedia_video_rag.retrieval`: index FAISS + SQLite cục bộ,
-  baseline tái hiện hai paper, công cụ đánh giá và web UI tìm kiếm cục bộ.
+</div>
 
-Các nội dung chưa thuộc phạm vi đã triển khai:
+Kho mã nghiên cứu truy hồi video **AIC 2026**: trích keyframe, tạo đặc trưng đa phương thức, kiểm tra artifact và thử nghiệm tìm kiếm theo khoảnh khắc. Các job GPU chạy trên cloud; index, giao diện xem keyframe và công cụ đánh giá chạy local.
 
-- chọn vector database và kiến trúc serving;
-- chốt query pipeline, fusion và reranking;
-- chạy OCR trên toàn bộ dữ liệu;
-- backend/API dùng chung, deployment;
-- benchmark có ground truth để chọn kiến trúc retrieval cuối cùng.
+### Chọn đúng nhánh
 
-## Luồng dữ liệu offline
+| Nhánh | Nội dung |
+|---|---|
+| **[`main`](https://github.com/AIVIETNAM-AIO-LeWann/multimedia-video-rag/tree/main)** | Pipeline ingest, data contract, audit và retrieval thử nghiệm; web baseline dùng SigLIP 2 + BEiT-3. |
+| **[`feat/kairos-od-ocr`](https://github.com/AIVIETNAM-AIO-LeWann/multimedia-video-rag/tree/feat/kairos-od-ocr)** | Kairos UI với tùy chọn OCR/OD đã ingest và LLM planner: Gemini API hoặc copy/paste JSON từ Gemini web. |
 
-```mermaid
-flowchart LR
-    V[Video BTC<br/>oh-i-ace/aic-videos]
-    KF[Keyframe<br/>TransNetV2 + dedup]
-    ASR[ASR<br/>ChunkFormer + Whisper fallback]
-    OD[Object detection<br/>WeDetect Large]
-    S[Visual embedding<br/>SigLIP 2 So400m]
-    B[Visual embedding<br/>BEiT-3 Large]
-    C[Image captioning<br/>BLIP-2 OPT 2.7B]
-    OCR[OCR preflight/pilot<br/>HunyuanOCR-1.5]
+Muốn thử bản tích hợp mới, xem [luồng OCR/OD](https://github.com/AIVIETNAM-AIO-LeWann/multimedia-video-rag/blob/feat/kairos-od-ocr/docs/od-ocr-integration.md) và [cách dùng planner](https://github.com/AIVIETNAM-AIO-LeWann/multimedia-video-rag/blob/feat/kairos-od-ocr/docs/query-planner-ui.md) trên nhánh tương ứng. Phần hướng dẫn bên dưới mô tả **code trên `main`**.
 
-    V --> KF
-    V --> ASR
-    KF --> OD
-    KF --> S
-    KF --> B
-    KF --> C
-    KF --> OCR
+> [!NOTE]
+> Retrieval, fusion và reranking hiện phục vụ thử nghiệm. Chưa có benchmark ground
+> truth đầy đủ để chọn kiến trúc cuối cùng. Trạng thái từng module nằm trong
+> [sổ theo dõi dự án](docs/project-status.md); sơ đồ không phải kết quả đánh giá model.
+
+<a id="quickstart"></a>
+## Bắt đầu
+
+Cần **Python 3.12** và [uv](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/AIVIETNAM-AIO-LeWann/multimedia-video-rag.git
+cd multimedia-video-rag
+uv sync --locked --extra dev
 ```
 
-ASR xử lý trực tiếp video gốc. OD, hai job visual embedding và notebook
-captioning và OCR đọc cùng dataset keyframe; mỗi job ghi vào một dataset riêng.
-Vector SigLIP 2 và BEiT-3 thuộc hai
-không gian khác nhau, vì vậy không được ghép vector hoặc so cosine trực tiếp.
+| Bạn muốn làm gì? | Đi tiếp ở đâu? |
+|---|---|
+| Chạy job GPU, pilot hoặc tiếp tục phiên bị ngắt | [Hướng dẫn notebook](notebooks/README.md) |
+| Kiểm tra artifact đã ingest | [Audit và marker](#audit) |
+| Dựng index và mở web local | [Tìm kiếm thử nghiệm](#retrieval) |
+| Tạo query vector trên cloud | [Encoder server](notebooks/retrieval/query-encoder-server.ipynb) hoặc [encode theo lô](notebooks/retrieval/encode-query-vectors.ipynb) |
+| Gán nhãn và so sánh phương pháp | [Giao thức đánh giá](docs/retrieval-experiments.md#4-gán-nhãn-và-đánh-giá) · [CSV mẫu](docs/evaluation/queries-template.csv) |
+| Thử giao diện Kairos với OCR/OD và planner | [Nhánh tích hợp](https://github.com/AIVIETNAM-AIO-LeWann/multimedia-video-rag/tree/feat/kairos-od-ocr) |
 
-## Trạng thái artifact
+Các dataset private cần `HF_TOKEN` có quyền đọc phù hợp. Notebook ghi output lên Hub còn cần quyền ghi; đặt token trong Secrets hoặc biến môi trường.
 
-| Module | Input | Model/phương pháp | Dataset output | Quyền xem | Trạng thái |
-|---|---|---|---|---|---|
-| Keyframe | Video BTC | TransNetV2, pHash và OpenCLIP dedup | [`aqpahm/aic2026-keyframes-transnetv2`](https://huggingface.co/datasets/aqpahm/aic2026-keyframes-transnetv2) | Public | Hoàn tất L21–L30 |
-| ASR | Video BTC | `khanhld/chunkformer-rnnt-large-vie`, fallback `Systran/faster-whisper-large-v3` | `aqpahm/aic2026-asr-chunkformer-rnnt-large` | Private | Hoàn tất |
-| Object detection | Keyframe | WeDetect Large, threshold `0.30`, core vocabulary 400 nhãn | `aqpahm/aic2026-od-wedetect-large` | Private | Hoàn tất |
-| Visual embedding | Keyframe | `google/siglip2-so400m-patch16-384` | `aqpahm/aic2026-visual-siglip2-so400m` | Private | Hoàn tất |
-| Visual embedding | Keyframe | BEiT-3 Large Patch16 384, COCO Retrieval | `aqpahm/aic2026-visual-beit3-large-coco-retrieval` | Private | Đã ingest hoàn tất |
-| Image captioning | Keyframe | `Salesforce/blip2-opt-2.7b-coco` | `aqpahm/aic2026-caption-blip2-opt-2.7b-coco` | Private | Đã ingest hoàn tất |
-| OCR | Keyframe | `tencent/HunyuanOCR` (1.5) text spotting qua vLLM 0.18.1 | `aqpahm/aic2026-ocr-hunyuanocr` (dự kiến) | Private (dự kiến) | Notebook sẵn sàng preflight/pilot; chưa chạy trên GPU, chưa có artifact |
-| OCR (đối chiếu) | Keyframe | PP-OCRv6 medium detector + recognizer | `aqpahm/aic2026-ocr-ppocrv6-medium` (dự kiến) | Private (dự kiến) | Recognizer thiếu dấu hỏi/nặng tiếng Việt; chưa có artifact |
+<a id="offline"></a>
+## Từ video đến artifact
 
-Trạng thái trên phản ánh tiến độ vận hành hiện tại, không phải kết quả benchmark
-hay quyết định chọn model cho hệ thống retrieval cuối cùng. Xem bản theo dõi chi
-tiết tại [docs/project-status.md](docs/project-status.md).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/offline-ingestion-dark.svg">   <img src="docs/diagrams/offline-ingestion-light.svg" alt="Phụ thuộc các job ingest: video đi qua TransNetV2 để tạo keyframe cho visual, OD, caption và OCR pilot; ASR đọc trực tiếp video gốc.">
+</picture>
 
-## Audit artifact trên Hugging Face
+**ASR đọc video gốc.** Các job visual, OD, caption và OCR đọc chung tập keyframe, nhưng ghi artifact vào dataset riêng. OCR trên `main` được ghi nhận ở mức preflight/pilot; PP-OCRv6 được giữ để đối chiếu hạn chế ký tự tiếng Việt.
 
-Đặt `HF_TOKEN` trong môi trường nếu các dataset là private, rồi chạy audit đầy
-đủ. Danh sách video chuẩn được lấy trực tiếp từ các thư mục có thật trong dataset
-keyframe; script không suy đoán các ID còn thiếu theo dãy số.
+| Nguồn thông tin | Phương pháp trong notebook | Đầu ra chính |
+|---|---|---|
+| Shot và keyframe | TransNetV2 + pHash/OpenCLIP dedup | Ảnh, frame index, shot, timestamp |
+| Visual | SigLIP 2 So400m · BEiT-3 Large COCO Retrieval | Hai tập vector riêng: **1152 / 1024 chiều** |
+| Lời nói | ChunkFormer RNNT Large Vietnamese, Whisper fallback | Transcript và khoảng thời gian |
+| Đối tượng | WeDetect Large, vocabulary 400 nhãn | Nhãn, confidence, bounding box |
+| Caption | BLIP-2 OPT 2.7B COCO | Mô tả tiếng Anh của keyframe |
+| Chữ trong ảnh | HunyuanOCR; PP-OCRv6 đối chiếu | Text, vùng chữ, trạng thái OCR |
 
-```powershell
-$env:HF_TOKEN = "hf_..."
-uv run python scripts/audit_hf_ingestion.py
+Không ghép vector của hai model visual hoặc so cosine chéo không gian. [Danh mục notebook và dataset output](notebooks/README.md#danh-mục-notebook) ghi cấu hình chi tiết của từng job.
+
+### Chạy trên Colab hoặc Kaggle
+
+1. Mở notebook trong [`notebooks/ingestion`](notebooks/ingestion/), bật GPU và Internet.
+2. Tạo secret `HF_TOKEN`; kiểm tra input/output repository, revision và cấu hình pilot.
+3. Chạy một ít video, kiểm tra Parquet và marker trước khi mở toàn bộ dữ liệu.
+4. Nếu phiên bị ngắt, chạy lại notebook. Chỉ video có **marker hợp lệ** mới được skip.
+5. Chạy audit cuối trước khi kết luận ingest hoàn tất.
+
+Notebook hỗ trợ worker theo số GPU và giảm batch khi CUDA OOM. Hướng dẫn [pilot, resume và xử lý runtime](notebooks/README.md#pilot-chạy-toàn-bộ-và-resume) được giữ riêng để README gọn và dễ tìm.
+
+<a id="retrieval"></a>
+## Tìm kiếm thử nghiệm
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/visual-search-dark.svg">   <img src="docs/diagrams/visual-search-light.svg" alt="Web visual trên main: query tiếng Anh lấy vector từ encoder cloud hoặc file đã encode, tìm trên index local, fusion và gộp shot rồi hiển thị keyframe.">
+</picture>
+
+Web baseline trên `main` tìm bằng **SigLIP 2 + BEiT-3**. Có encoder URL thì query được encode trên Colab/Kaggle. Không có server thì chỉ dùng được query có ID và nội dung khớp vector đã lưu; model/revision và số chiều phải khớp index. CLI có các cấu hình thử nghiệm ASR/caption/OD riêng, mô tả trong [hướng dẫn retrieval](docs/retrieval-experiments.md).
+
+### 1. Chuẩn bị index và ảnh
+
+Sau khi đặt `HF_TOKEN` trong môi trường:
+
+```bash
+uv run python scripts/build_retrieval_index.py --output-dir indexes/dev
+uv run python scripts/download_keyframes.py --workers 8
 ```
 
-Audit đầy đủ tải marker và các Parquet nhỏ để kiểm tra schema, số dòng,
-`frame_uid`, timestamp, model/source provenance và hash caption. Kết quả nằm ở
-`artifacts/ingestion-audit/audit-summary.json` và `audit-videos.parquet`; thư mục
-`artifacts/` không được commit. Chế độ nhanh chỉ kiểm tra membership, file bắt
-buộc và sự hiện diện của marker mà không tải nội dung từng marker:
+Builder trên `main` tải artifact keyframe/visual/ASR/OD/caption và dựng FAISS + SQLite; ảnh keyframe được tải riêng để hiển thị. Bước này cần dung lượng đĩa và quyền truy cập dataset, không chỉ tải mã nguồn. Có thể dùng `--video-id L21_V001` để thử build phạm vi nhỏ trước; xem [các tùy chọn](scripts/build_retrieval_index.py).
 
-```powershell
-uv run python scripts/audit_hf_ingestion.py --quick
+### 2. Mở encoder và web
+
+Chạy [`query-encoder-server.ipynb`](notebooks/retrieval/query-encoder-server.ipynb) trên cloud, đưa `indexes/dev/manifest.json` vào notebook, lấy URL và key của phiên đó.
+
+```bash
+export ENCODER_KEY='<key từ notebook encoder>'
+uv run python scripts/serve_ui.py --encoder-url '<URL từ notebook encoder>'
 ```
 
-Mặc định script audit 8 video song song. Có thể giảm bằng `--workers 4` khi kết
-nối mạng không ổn định hoặc khi Hugging Face báo rate limit.
+Mở **http://127.0.0.1:8800**. Tìm bằng câu tiếng Anh, chọn cách fusion, xem keyframe lân cận và đánh dấu đáp án. UI đọc ảnh từ TAR, không cần giải nén toàn bộ.
 
-Audit sâu một mẫu trước khi chạy toàn bộ:
+<details>
+<summary><strong>Không giữ encoder server chạy liên tục</strong></summary>
 
-```powershell
-uv run python scripts/audit_hf_ingestion.py --video-id L21_V001 --video-id L30_V096
+Dùng [`encode-query-vectors.ipynb`](notebooks/retrieval/encode-query-vectors.ipynb) để encode trước một CSV query và tải file vector về. Web nhận đường dẫn qua `--queries` và `--query-vectors`; query mới hoặc nội dung sửa sau khi encode cần được encode lại.
+
+```bash
+uv run python scripts/serve_ui.py \
+  --queries artifacts/queries.csv \
+  --query-vectors artifacts/query_vectors.npz
 ```
 
-`--verify-large-hashes` còn tải toàn bộ `embeddings.safetensors` để đối chiếu
-SHA-256, vì vậy chỉ bật khi cần audit sâu và có đủ băng thông/dung lượng cache.
-Script trả exit code `1` nếu có bất kỳ video lỗi nào.
+Máy local vẫn cần index và ảnh keyframe. Chế độ này không tự tạo vector cho câu query bất kỳ.
 
-## Data contract
+</details>
 
-Mỗi video dùng định danh `Lxx_Vxxx`. Artifact gắn với frame dùng khóa bền vững:
+<a id="artifacts"></a>
+## Artifact và tính nhất quán
+
+Khóa nối dữ liệu trên ảnh:
 
 ```text
 frame_uid = "{video_id}:{frame_idx}"
 ```
 
-`frame_idx` là chỉ số frame trong video gốc, bắt đầu từ 0. Không join dữ liệu chỉ
-bằng `sample_n` hoặc tên ảnh vì các giá trị này có thể thay đổi khi trích xuất
-lại keyframe.
+`frame_idx` là chỉ số frame gốc, bắt đầu từ 0. ASR giữ timeline của video; không biến segment lời nói thành frame. Không join chỉ bằng tên ảnh hoặc `sample_n`.
 
-| Module | Artifact bắt buộc cho mỗi video | Marker hoàn tất |
+| Module | Artifact mỗi video | Marker hoàn tất |
 |---|---|---|
 | Keyframe | `keyframes.tar`, `frames.parquet` | `_SUCCESS.json` |
+| Visual | `embeddings.safetensors`, `frames.parquet` | `_VISUAL_SUCCESS.json` |
 | ASR | `asr.parquet`, `asr_chunks.parquet` | `_ASR_SUCCESS.json` |
-| Object detection | `detections.parquet`, `frames.parquet` | `_OD_SUCCESS.json` |
-| Visual embedding | `embeddings.safetensors`, `frames.parquet` | `_VISUAL_SUCCESS.json` |
-| Image captioning | `captions.parquet` | `_CAPTION_SUCCESS.json` |
+| OD | `detections.parquet`, `frames.parquet` | `_OD_SUCCESS.json` |
+| Caption | `captions.parquet` | `_CAPTION_SUCCESS.json` |
 | OCR | `ocr.parquet`, `ocr_regions.parquet` | `_OCR_SUCCESS.json` |
 
-Marker chỉ được công bố sau khi artifact đã được tạo, kiểm tra và upload thành
-công. Notebook chỉ skip một video khi marker từ xa hợp lệ và các file bắt buộc
-đều tồn tại. Danh sách hoàn tất được đối chiếu với video thực sự có trong archive
-của BTC; ID bị khuyết trong dãy số không được xem là video thiếu.
+Marker được ghi **sau khi upload đủ artifact**. Build index kiểm tra marker và `frame_uid`, ghi ra thư mục `.partial`, rồi mới publish khi hoàn tất. [Data contract](docs/data-contracts.md) mô tả schema, provenance và version.
 
-Visual embedding được lưu dưới dạng FP16 đã L2-normalize:
+<a id="audit"></a>
+### Audit dữ liệu đã ingest
 
-| Dataset | Số chiều |
-|---|---:|
-| SigLIP 2 So400m | 1152 |
-| BEiT-3 Large COCO Retrieval | 1024 |
-
-Schema đầy đủ và quy tắc thay đổi version nằm tại
-[docs/data-contracts.md](docs/data-contracts.md).
-
-## Retrieval thử nghiệm
-
-Package `src/multimedia_video_rag/retrieval` dựng index cục bộ từ artifact đã
-ingest (chỉ video có marker hợp lệ), chạy baseline và phục vụ web UI tìm kiếm
-bằng SigLIP 2 + BEiT-3. Câu truy vấn được encode trên Colab/Kaggle nên máy local
-không cần tải model.
-
-```powershell
-uv sync --extra dev
-uv run python scripts/build_retrieval_index.py --output-dir indexes/dev
-uv run python scripts/download_keyframes.py          # ảnh cho UI, ~51 GB
-uv run python scripts/serve_ui.py --encoder-url <URL từ notebook encoder server>
+```bash
+uv run python scripts/audit_hf_ingestion.py --quick
+uv run python scripts/audit_hf_ingestion.py --video-id L21_V001 --video-id L30_V096
 ```
 
-Hướng dẫn đầy đủ, cấu hình so sánh và cách đánh giá nằm tại
-[docs/retrieval-experiments.md](docs/retrieval-experiments.md). Mọi cấu hình trong
-package là thử nghiệm, không phải quyết định kiến trúc.
+Bỏ `--quick` và `--video-id` để audit đầy đủ. Audit dùng danh sách video thực tế, không coi ID bị khuyết trong dãy số là dữ liệu thiếu. Kết quả nằm trong `artifacts/ingestion-audit/`; `--verify-large-hashes` tải cả file vector lớn, chỉ bật khi cần đối chiếu hash sâu.
 
-## Cấu trúc repository
+<a id="documentation"></a>
+## Bản đồ mã nguồn và tài liệu
 
 ```text
-multimedia-video-rag/
-├── .github/workflows/ci.yml      # Chạy các kiểm tra bên dưới cho push/PR
-├── notebooks/
-│   ├── README.md                 # Hướng dẫn vận hành notebook
-│   ├── ingestion/                # Notebook ingest sạch cho Colab/Kaggle
-│   └── retrieval/                # Notebook encode query (batch và server)
-├── src/multimedia_video_rag/
-│   ├── ingestion/                # Contract, validator và audit artifact
-│   └── retrieval/                # Index, tìm kiếm, baseline, đánh giá, web UI
-├── scripts/                      # CLI: kiểm tra notebook, audit, build, search, UI
-├── tests/                        # Kiểm thử contract, notebook và retrieval
-├── docs/
-│   ├── data-contracts.md
-│   ├── ingestion-standard.md
-│   ├── project-status.md
-│   ├── retrieval-experiments.md
-│   ├── evaluation/               # Mẫu file gán nhãn, tiêu chí chọn query
-│   └── research/
-├── AGENTS.md                     # Quy ước làm việc trong repository
-└── pyproject.toml
+notebooks/ingestion/          Job GPU tạo artifact
+notebooks/retrieval/          Encode query theo lô hoặc qua server
+src/multimedia_video_rag/
+  ingestion/                 Schema, validator, audit
+  retrieval/                 Build index, search, fusion, đánh giá, web UI
+scripts/                     Các lệnh vận hành
+tests/                       Kiểm thử bằng fixture
+docs/diagrams/               Sơ đồ Archify, bản sáng/tối và nguồn JSON
 ```
 
-Repository chỉ lưu mã nguồn, schema và tài liệu. Video, keyframe, model weight,
-embedding, index, cache, token và notebook đã chạy có output không được commit
-vào Git; các thư mục `data/`, `indexes/`, `artifacts/`, `models/` đã được ignore.
+| Tài liệu | Nội dung |
+|---|---|
+| [Trạng thái dự án](docs/project-status.md) | Tiến độ và giới hạn từng module |
+| [Vận hành notebook](notebooks/README.md) | GPU, pilot, resume, cấu hình từng job |
+| [Data contract](docs/data-contracts.md) | Identity, schema, revision và marker |
+| [Retrieval](docs/retrieval-experiments.md) | CLI/UI, baseline, fusion và đánh giá |
+| [Chuẩn ingestion](docs/ingestion-standard.md) | Quy ước viết và sửa notebook |
+| [Nguồn sơ đồ](docs/diagrams/README.md) | Phạm vi, revision và cách tái tạo hình |
 
-## Chạy notebook trên Colab hoặc Kaggle
+### Kiểm tra và đóng góp
 
-1. Chọn notebook nguồn trong [`notebooks/ingestion`](notebooks/ingestion/).
-2. Upload notebook lên Google Colab hoặc Kaggle.
-3. Bật GPU và Internet cho phiên chạy.
-4. Tạo secret `HF_TOKEN` có quyền đọc input và ghi output tương ứng.
-5. Kiểm tra các biến cấu hình ở đầu notebook, đặc biệt là input/output repository
-   và giới hạn pilot.
-6. Chạy pilot trên một số ít video, kiểm tra artifact và marker trên Hugging Face.
-7. Bỏ giới hạn pilot rồi chạy toàn bộ. Video đã có marker hợp lệ sẽ tự được skip.
-8. Chạy audit cuối và chỉ coi job hoàn tất khi không còn video lỗi.
-
-Notebook tự nhận diện runtime `colab`, `kaggle` hoặc `local`. Mỗi GPU có một
-worker và một model replica: Colab với một T4 dùng một worker; Kaggle với hai T4
-dùng hai worker. Batch size được điều chỉnh theo VRAM và tự giảm khi CUDA OOM.
-GPU có thể tạm rảnh trong lúc tải archive, giải mã video, đọc TAR, ghi Parquet
-hoặc upload mạng.
-
-Hướng dẫn chi tiết cho từng notebook, cách pilot, resume và xử lý lỗi nằm tại
-[notebooks/README.md](notebooks/README.md).
-
-## Thiết lập phát triển cục bộ
-
-Yêu cầu Python 3.12 và [uv](https://docs.astral.sh/uv/).
-
-```powershell
-uv sync --extra dev
-```
-
-Chạy các kiểm tra trước khi commit (CI chạy lại đúng các bước này cho mỗi push
-lên `main` và mỗi pull request):
-
-```powershell
+```bash
 uv run python scripts/check_notebooks.py
 uv run ruff check .
 uv run ruff format --check .
 uv run pytest
 ```
 
-Notebook trong repository phải sạch output, không có execution count và không
-chứa secret. Nếu mang thay đổi từ notebook đã chạy trên cloud về, hãy thao tác
-trên một bản sao rồi làm sạch trước khi commit:
+Đọc [AGENTS.md](AGENTS.md) trước khi sửa pipeline. Notebook nguồn phải sạch output/execution count; ghi model/source revision, schema và cấu hình quan trọng vào marker. Giữ query version và cấu hình đánh giá để có thể tái lập kết quả.
 
-```powershell
-uv run python scripts/strip_notebook_outputs.py path/to/notebook.ipynb
-```
-
-## Nguyên tắc đóng góp
-
-- Giữ mọi cấu hình vận hành quan trọng trong một cell cấu hình rõ ràng.
-- Ghi input revision, model revision/checksum, tham số chính và schema version
-  vào success marker.
-- Không thay model, thuật toán hoặc schema chỉ để đồng bộ hình thức giữa notebook.
-- Upload theo nhóm và retry có backoff để hạn chế lỗi mạng/rate limit.
-- Dọn dữ liệu tạm sau từng video hoặc archive để tránh đầy disk phiên chạy.
-- Cập nhật tài liệu và schema cùng lúc khi thay đổi contract.
-- Không commit `HF_TOKEN` hoặc bất kỳ credential nào.
-
-Đọc thêm [quy ước ingestion](docs/ingestion-standard.md) và
-[quy ước làm việc](AGENTS.md) trước khi sửa pipeline.
+Repository lưu **code, schema và tài liệu**. Video, model weight, keyframe, embedding, index, cache và token nằm ngoài Git; `data/`, `artifacts/`, `indexes/`, `models/` đã được ignore. Không đưa notebook đã chạy có output hoặc credential vào commit.
