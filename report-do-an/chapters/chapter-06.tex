@@ -1,0 +1,64 @@
+\section{Kết luận và hướng phát triển}
+\label{sec:conclusion}
+Chương này tổng kết đồ án. \hyperref[sec:concl-results]{Mục~\ref*{sec:concl-results}} đối chiếu kết quả đạt được với các mục tiêu đặt ra ở \hyperref[ch:introduction]{Chương~\ref*{ch:introduction}}. \hyperref[sec:concl-limits]{Mục~\ref*{sec:concl-limits}} nêu các hạn chế còn tồn tại, và \hyperref[sec:concl-future]{Mục~\ref*{sec:concl-future}} đề xuất hướng phát triển tiếp theo.
+
+\subsection{Kết quả đạt được}
+\label{sec:concl-results}
+Đồ án đã xây dựng hoàn chỉnh Kairos, một hệ thống truy hồi khoảnh khắc video trên kho AIC 2026 dựa trên mô tả văn bản, chỉ sử dụng đặc trưng ảnh của hai mô hình SigLIP 2 và BEiT-3. Hệ thống tiếp nhận một mô tả hoặc một ảnh, tìm trên toàn bộ $335\,477$ khung hình đại diện của 873 video và trả về danh sách khoảnh khắc có video, khoảng thời gian và khung hình minh họa, sau đó cho phép người dùng kiểm tra và tinh chỉnh kết quả qua nhiều lượt. \hyperref[tab:concl-goals]{Bảng~\ref*{tab:concl-goals}} đối chiếu bốn nhóm mục tiêu ở \hyperref[sec:intro-scope]{Mục~\ref*{sec:intro-scope}} với kết quả và nơi trình bày minh chứng.
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu mục tiêu của đồ án với kết quả đạt được}
+\label{tab:concl-goals}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{2.3cm}|Y|P{2.4cm}|}
+\hline
+\rowcolor{tablehead}\thead{Mục tiêu} & \thead{Kết quả} & \thead{Minh chứng} \\
+\hline
+Dữ liệu & Chỉ mục đồng bộ của $335\,477$ khung hình, $97\,811$ cảnh quay và hai bộ đặc trưng; mười phép kiểm tra toàn vẹn đều đạt & \hyperref[sec:method-data]{Mục~\ref*{sec:method-data}}, \hyperref[sec:verify-data]{Mục~\ref*{sec:verify-data}} \\
+Phương pháp & Chuẩn hóa và kết hợp điểm trên toàn kho, khoảnh khắc theo ngưỡng nhiễu, căn chỉnh nhiều phần, tinh chỉnh ranh giới; quy hoạch động khớp lời giải vét cạn & \hyperref[sec:method]{Chương~\ref*{sec:method}}, \hyperref[sec:verify-auto]{Mục~\ref*{sec:verify-auto}} \\
+Tương tác & Tìm cảnh tương tự, tìm bằng ảnh tải lên, tìm quanh mốc, phản hồi trực tiếp và phản hồi giả liên quan & \hyperref[sec:method-interaction]{Mục~\ref*{sec:method-interaction}}, \hyperref[sec:verify-e2e]{Mục~\ref*{sec:verify-e2e}} \\
+Hệ thống & Máy chủ, giao diện web, dịch vụ mã hóa từ xa, bộ nhớ đệm truy vấn, đăng nhập; mọi thao tác dưới $0{,}35$ giây & \hyperref[sec:implementation]{Chương~\ref*{sec:implementation}}, \hyperref[sec:verify-perf]{Mục~\ref*{sec:verify-perf}} \\
+\hline
+\end{tabularx}}
+\end{table}
+
+Về phương pháp, đóng góp chính của đồ án là thay các bước kinh nghiệm trong hai hệ thống xuất phát bằng những quy tắc được định nghĩa tường minh. Việc chuẩn hóa điểm theo toàn kho đưa hai mô hình về cùng một thang đo, nhờ đó có thể kết hợp chúng và đặt ngưỡng một cách nhất quán. Ngưỡng nhiễu phụ thuộc số cảnh quay giúp quyết định cảnh nào thực sự liên quan mà không cần một ngưỡng cố định cho mọi video. Quy hoạch động căn chỉnh các phần của một mô tả nhiều diễn biến trên toàn kho, thay vì phải xuất phát từ một khung hình mốc do người dùng chọn như ở hai hệ thống xuất phát. Mỗi bước đều trả về thông tin đủ để truy ngược kết quả về khung hình, video và cấu hình đã sử dụng.
+
+Về hệ thống, Kairos vận hành ổn định trên một máy tính cá nhân. Việc tính điểm chính xác trên toàn kho chỉ mất khoảng 32 mili giây cho mỗi mô hình, nên không cần đến chỉ mục xấp xỉ ở quy mô hiện tại. Bộ nhớ đệm vectơ truy vấn cho phép làm việc khi dịch vụ mã hóa không hoạt động, và cơ chế đối chiếu phiên bản mô hình ngăn việc dùng nhầm vectơ không tương thích. Bộ kiểm thử gồm $406$ trường hợp tự động và $33$ kịch bản đầu cuối đều đạt; lượt kiểm thử trên dữ liệu thật còn phát hiện và khắc phục một lỗi của bước phản hồi trực tiếp mà dữ liệu tổng hợp không làm lộ ra.
+
+\subsection{Hạn chế}
+\label{sec:concl-limits}
+Bên cạnh các kết quả trên, đồ án còn những hạn chế sau, xuất phát từ phạm vi đã chọn và từ điều kiện thực hiện.
+
+\begin{enumerate}[leftmargin=*,itemsep=3pt,topsep=4pt]
+  \item \textbf{Chưa đo chất lượng truy hồi.} Đồ án tập trung xây dựng và kiểm thử hệ thống, nên chưa có số đo R@$K$ hay tIoU trên tập truy vấn có nhãn. Vì vậy chưa thể khẳng định mức đóng góp của từng thành phần, chẳng hạn số hạng tương phản hay việc kết hợp hai mô hình, đối với độ chính xác.
+  \item \textbf{Tham số chưa được hiệu chỉnh.} Các giá trị mặc định như trọng số $w$, trọng số tương phản $\gamma$, mức phạt $\lambda$ và cửa sổ $W$ được đặt theo công trình gốc hoặc theo thang thời gian của dữ liệu. Ví dụ ở \hyperref[sec:verify-e2e]{Mục~\ref*{sec:verify-e2e}} cho thấy mức phạt khoảng cách ảnh hưởng trực tiếp đến cảnh được chọn, nên các tham số này cần được hiệu chỉnh trên dữ liệu.
+  \item \textbf{Chỉ dựa trên đặc trưng ảnh.} Những nội dung chỉ nhận biết được qua lời nói, âm thanh hoặc chữ trên màn hình nằm ngoài khả năng của hệ thống. Khi một cảnh lặp lại nhiều lần trong video, đặc trưng ảnh cũng không phân biệt được lần xuất hiện mà người dùng muốn tìm.
+  \item \textbf{Truy vấn phải viết bằng tiếng Anh.} Câu hỏi gốc tiếng Việt cần được chuyển sang tiếng Anh trước khi tìm kiếm, và chất lượng của bước chuyển ngữ này ảnh hưởng trực tiếp đến kết quả.
+  \item \textbf{Ranh giới thời gian còn thô.} Độ chính xác của ranh giới bị giới hạn bởi khoảng cách giữa hai khung hình đại diện, trung vị khoảng $1{,}6$ giây, và người dùng chỉ xem được các khung hình đã lấy mẫu chứ chưa xem được đoạn video gốc.
+  \item \textbf{Phụ thuộc dịch vụ mã hóa từ xa.} Truy vấn mới và ảnh tải lên cần dịch vụ chạy trên Colab; thời gian mã hóa thật qua mạng và đường mã hóa ảnh chưa được đo với mô hình thật.
+  \item \textbf{Phạm vi triển khai hẹp.} Hệ thống phục vụ một người dùng trên một máy, với một tài khoản quản trị có mật khẩu và phiên làm việc lưu trong bộ nhớ, chưa hỗ trợ HTTPS và chưa được đánh giá khả năng chịu tải đồng thời.
+\end{enumerate}
+
+\subsection{Hướng phát triển}
+\label{sec:concl-future}
+Từ các hạn chế trên, hướng phát triển của đề tài được chia thành ba giai đoạn như \hyperref[fig:concl-roadmap]{Hình~\ref*{fig:concl-roadmap}}, sắp theo mức độ cấp thiết và khối lượng công việc.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch06-roadmap}
+\caption{Ba giai đoạn phát triển tiếp theo của Kairos}
+\label{fig:concl-roadmap}
+\end{figure}
+
+\subsubsection{Đánh giá và hiệu chỉnh}
+Bước cần làm trước tiên là đo được chất lượng truy hồi. Dự án đã có sẵn 86 câu hỏi KIS và QA từ vòng sơ tuyển AIC 2026 được chuyển sang tiếng Anh, cùng bảng gán nhãn và các công cụ tính R@$K$, tIoU. Khi hoàn tất gán nhãn khoảnh khắc đúng cho tập này, có thể so sánh năm cấu hình ở \hyperref[tab:method-configs]{Bảng~\ref*{tab:method-configs}} trên cùng dữ liệu và xác định đóng góp thực tế của từng thành phần. Một phần tập câu hỏi có thể dùng làm tập phát triển để hiệu chỉnh các tham số $w$, $\gamma$, $\lambda$ và $W$, phần còn lại dùng để báo cáo kết quả cuối cùng, tránh hiện tượng hiệu chỉnh và đánh giá trên cùng dữ liệu.
+
+\subsubsection{Mở rộng phương pháp}
+Về ngôn ngữ, SigLIP 2 được huấn luyện trên dữ liệu đa ngôn ngữ, nên có thể thử nhận truy vấn tiếng Việt trực tiếp cho nhánh SigLIP 2, hoặc thêm một bước dịch tự động có kiểm soát trước khi mã hóa, rồi so sánh hai cách trên tập đánh giá. Về tổng hợp điểm cảnh, phép lấy cực đại ở \hyperref[eq:method-shot]{công thức~(\ref*{eq:method-shot})} có thể được thay bằng phép gộp mềm như log-tổng-mũ, vốn ít nhạy với một khung hình có điểm cao bất thường. Về xếp hạng, danh sách ứng viên đầu có thể được sắp xếp lại bằng một mô hình thị giác và ngôn ngữ lớn có khả năng đọc trực tiếp nội dung ảnh, với điều kiện phạm vi đề tài được mở rộng ra ngoài hai bộ đặc trưng hiện tại. Về trải nghiệm, giao diện có thể phát trực tiếp đoạn video gốc tương ứng với khoảnh khắc, giúp người dùng xác nhận các hành động ngắn mà khung hình đại diện không ghi lại được.
+
+\subsubsection{Triển khai thực tế}
+Để giảm sự phụ thuộc vào Colab, hai bộ mã hóa có thể được lượng tử hóa và chạy trên máy cục bộ, nhất là khi máy có GPU. Để phục vụ nhiều người dùng, cơ chế xác thực cần chuyển sang kho tài khoản với mật khẩu được băm, phiên làm việc lưu bền vững và kết nối HTTPS. Khi kho video tăng lên nhiều lần, việc tính điểm chính xác trên toàn kho có thể được thay bằng chỉ mục xấp xỉ; khi đó trung bình và độ lệch chuẩn dùng cho bước chuẩn hóa ở \hyperref[eq:method-z]{công thức~(\ref*{eq:method-z})} cần được ước lượng từ một mẫu ngẫu nhiên của kho thay vì tính trên toàn bộ.
+
+Khép lại báo cáo, có thể khẳng định đồ án đã hoàn thành mục tiêu xây dựng một hệ thống truy hồi khoảnh khắc video hoàn chỉnh, có phương pháp được định nghĩa rõ ràng, hiện thực được kiểm thử ở nhiều tầng và vận hành đủ nhanh cho tìm kiếm tương tác. Kairos tạo nền tảng để bước tiếp theo, đánh giá định lượng trên tập truy vấn có nhãn, được thực hiện một cách nhất quán và có thể tái lập.

@@ -1,0 +1,147 @@
+\section{Giả mã các thuật toán chính}
+\label{app:algorithms}
+Phụ lục này tóm tắt hai thủ tục trung tâm của phương pháp ở \hyperref[sec:method]{Chương~\ref*{sec:method}} dưới dạng giả mã, giúp đối chiếu các công thức với trình tự tính toán thực tế. \hyperref[alg:moments]{Thuật toán~\ref*{alg:moments}} mô tả việc tạo khoảnh khắc từ một mô tả tổng thể; \hyperref[alg:alignment]{Thuật toán~\ref*{alg:alignment}} mô tả bước căn chỉnh truy vấn nhiều phần bằng quy hoạch động khi không giới hạn cửa sổ.
+
+\begin{algorithm}[H]
+\caption{Tạo và xếp hạng khoảnh khắc cho một mô tả tổng thể}
+\label{alg:moments}
+\begin{algorithmic}[1]
+\Require vectơ truy vấn $\widehat{\mathbf z}^{(S)},\widehat{\mathbf z}^{(B)}$; ma trận đặc trưng $X^{(S)},X^{(B)}$; trọng số $w,\gamma$; số kết quả $K$
+\Ensure danh sách tối đa $K$ khoảnh khắc sắp theo điểm giảm dần
+\For{$e\in\{S,B\}$}
+  \State $\mathbf s^{(e)}\gets X^{(e)}\widehat{\mathbf z}^{(e)}$;\quad $\mathbf z^{(e)}\gets(\mathbf s^{(e)}-\mu_e)/\max\{\sigma_e,\varepsilon\}$ \Comment{công thức (\ref*{eq:method-cosine}), (\ref*{eq:method-z})}
+\EndFor
+\State $\mathbf F\gets w\,\mathbf z^{(S)}+(1-w)\,\mathbf z^{(B)}$;\quad $\mathbf E\gets(\mathbf F-\mu_F)/\max\{\sigma_F,\varepsilon\}$ \Comment{công thức (\ref*{eq:method-fused})}
+\For{mỗi cảnh quay $h$}
+  \State $C_h\gets\max_{i\in\mathcal I_h}E_i$
+\EndFor
+\For{mỗi video $v$ có $n_v$ cảnh}
+  \State tính ngưỡng nhiễu $\tau_v$ theo công thức (\ref*{eq:method-threshold})
+\EndFor
+\State $\mathcal M\gets$ các chuỗi cảnh liên tiếp trong cùng video có $C_h>\tau_v$
+\State $\mathcal M\gets\mathcal M\cup\{$tối đa $5K$ cảnh đơn có $C_h$ cao nhất, không thuộc chuỗi nào$\}$
+\For{mỗi ứng viên $m\in\mathcal M$}
+  \State $Q(m)\gets\max_{a_m\leq h\leq b_m}C_h+\gamma\bigl(\overline C_{\mathrm{in}}(m)-\overline C_{\mathrm{out}}(m)\bigr)$ \Comment{công thức (\ref*{eq:method-contrast})}
+  \State tinh chỉnh ranh giới của $m$ theo công thức (\ref*{eq:method-boundary}) nếu cấu hình bật bước này
+\EndFor
+\State \Return $K$ ứng viên có $Q(m)$ lớn nhất
+\end{algorithmic}
+\end{algorithm}
+
+Trong \hyperref[alg:moments]{Thuật toán~\ref*{alg:moments}}, các dòng 1 đến 3 là phép toán trên toàn bộ $N$ khung hình nên chi phí chủ yếu là hai phép nhân ma trận với vectơ, $O\bigl(N(d_S+d_B)\bigr)$. Các bước sau chỉ duyệt một lần qua dãy cảnh quay đã sắp theo video và thời gian, nên chi phí tuyến tính theo số cảnh của kho.
+
+\begin{algorithm}[H]
+\caption{Căn chỉnh truy vấn nhiều phần bằng quy hoạch động}
+\label{alg:alignment}
+\begin{algorithmic}[1]
+\Require lợi ích $g_j(h)$ với $j=1,\ldots,J$ và mọi cảnh $h$ sắp theo video rồi thời gian; thời điểm bắt đầu $t_h$; mức phạt $\lambda$
+\Ensure điểm và đường gán tốt nhất của từng video
+\State $D_0(h)\gets-\infty$ với mọi cảnh $h$
+\For{$j=1,\ldots,J$}
+  \For{mỗi video $v$}
+    \State $M\gets-\infty$ \Comment{cực đại tích lũy của $D_{j-1}(u)+\lambda t_u$}
+    \For{mỗi cảnh $h$ của $v$ theo thứ tự thời gian}
+      \State $M\gets\max\{M,\ D_{j-1}(h)+\lambda t_h\}$
+      \State $H\gets\max\{0,\ M-\lambda t_h\}$ \Comment{số hạng $0$ ứng với việc bắt đầu đường mới}
+      \State $D_j(h)\gets\max\{D_{j-1}(h),\ g_j(h)+H\}$ và lưu con trỏ của lựa chọn
+    \EndFor
+  \EndFor
+\EndFor
+\For{mỗi video $v$}
+  \State điểm của $v$ là $\max\{0,\max_{h\in v}D_J(h)\}$; khôi phục đường gán từ các con trỏ
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\hyperref[alg:alignment]{Thuật toán~\ref*{alg:alignment}} là cách tính trực tiếp của \hyperref[eq:method-dp]{công thức~(\ref*{eq:method-dp})}: nhờ phép biến đổi $D_{j-1}(u)-\lambda(t_h-t_u)=[D_{j-1}(u)+\lambda t_u]-\lambda t_h$, cực đại trên mọi cảnh đứng trước được duy trì bằng một biến $M$, cho độ phức tạp $O(JH)$. Khi có cửa sổ $W$, biến $M$ được thay bằng truy vấn cực đại trên đoạn $\{u: t_h-t_u\leq W\}$ qua bảng thưa, và độ phức tạp tăng lên $O(JH\log H)$.
+
+\section{Tổ chức mã nguồn và vận hành}
+\label{app:code}
+\subsection{Kho mã nguồn}
+Toàn bộ mã nguồn của đồ án được lưu trữ công khai tại \href{https://github.com/AIVIETNAM-AIO-LeWann/multimedia-video-rag/tree/do-an/kairos-moment-retrieval}{\textcolor{reportblue}{\faGithub\ \textbf{Kho mã nguồn Kairos}}}, trên nhánh \texttt{do-an/kairos-moment-retrieval}. Nhánh này gồm thư viện truy hồi, các tập lệnh dòng lệnh, các sổ tay trích xuất dữ liệu và dịch vụ mã hóa, bộ kiểm thử, tài liệu kỹ thuật và mã nguồn LaTeX của báo cáo, với cấu trúc thư mục cấp cao như trong khung dưới đây. Theo quy ước của dự án, dữ liệu video, khung hình, vectơ đặc trưng, chỉ mục, khóa truy cập và câu hỏi của Ban tổ chức không được đưa vào kho mã; các ảnh chụp giao diện trong \hyperref[sec:impl-ui]{Mục~\ref*{sec:impl-ui}} cũng được giữ ngoài kho vì chứa khung hình của bộ dữ liệu.
+
+{\setlength{\parfillskip}{0pt plus 1fil}\noindent\begin{minipage}{\linewidth}
+\begin{Verbatim}
+multimedia-video-rag/
+  src/multimedia_video_rag/  thư viện: ingestion/, retrieval/
+  scripts/                   tập lệnh dòng lệnh
+  notebooks/                 sổ tay trích xuất và mã hóa
+  tests/                     bộ kiểm thử pytest
+  docs/                      tài liệu kỹ thuật
+  report-do-an/              mã nguồn LaTeX của báo cáo
+  pyproject.toml, uv.lock    khai báo thư viện phụ thuộc
+\end{Verbatim}
+\end{minipage}\par}
+
+\subsection{Các thành phần mã nguồn}
+\hyperref[tab:app-modules]{Bảng~\ref*{tab:app-modules}} liệt kê các tệp chính của kho mã, vai trò của từng tệp và mục của báo cáo mô tả phần tương ứng, giúp đối chiếu trực tiếp giữa nội dung trình bày và bản hiện thực.
+
+\begin{table}[htbp]
+\centering
+\caption{Các thành phần chính của mã nguồn Kairos}
+\label{tab:app-modules}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{5.3cm}|Y|C{1.6cm}|}
+\hline
+\rowcolor{tablehead}\thead{Tệp} & \thead{Vai trò} & \thead{Mục} \\
+\hline
+\multicolumn{3}{|l|}{\textit{Thư viện \texttt{src/multimedia\_video\_rag/retrieval/}}} \\
+\hline
+\texttt{build.py}, \texttt{sources.py} & Tải sản phẩm trích xuất, xây chỉ mục FAISS, SQLite và tệp kê khai & \hyperref[sec:method-data]{\ref*{sec:method-data}} \\
+\texttt{search.py} & Truy cập chỉ đọc vào chỉ mục đã xây & \hyperref[sec:impl-components]{\ref*{sec:impl-components}} \\
+\texttt{system.py}, \texttt{calibration.py} & Tính điểm toàn kho trên hai ma trận FP16, chuẩn hóa điểm & \hyperref[sec:method-score]{\ref*{sec:method-score}} \\
+\texttt{query\_structure.py} & Tách truy vấn thành các phần theo luật & \hyperref[sec:method-score]{\ref*{sec:method-score}} \\
+\texttt{pipeline.py} & Điểm bằng chứng, ngưỡng nhiễu, tạo và xếp hạng khoảnh khắc & \hyperref[sec:method-moments]{\ref*{sec:method-moments}} \\
+\texttt{alignment.py} & Quy hoạch động căn chỉnh truy vấn nhiều phần & \hyperref[sec:method-moments]{\ref*{sec:method-moments}} \\
+\texttt{feedback.py} & Phản hồi liên quan theo mô hình Bayes & \hyperref[sec:method-interaction]{\ref*{sec:method-interaction}} \\
+\texttt{methods.py} & Điểm vào chung cho năm cấu hình truy hồi & \hyperref[sec:method-configs]{\ref*{sec:method-configs}} \\
+\texttt{query\_vectors.py}, \texttt{remote\_encoder.py} & Bộ nhớ đệm vectơ truy vấn và kết nối dịch vụ mã hóa & \hyperref[sec:impl-encoder]{\ref*{sec:impl-encoder}} \\
+\texttt{keyframe\_images.py}, \texttt{auth.py} & Đọc ảnh từ tệp TAR; đăng nhập và phiên làm việc & \hyperref[sec:impl-components]{\ref*{sec:impl-components}} \\
+\texttt{ui.html} & Giao diện web & \hyperref[sec:impl-ui]{\ref*{sec:impl-ui}} \\
+\hline
+\multicolumn{3}{|l|}{\textit{Tập lệnh \texttt{scripts/}, sổ tay \texttt{notebooks/} và kiểm thử \texttt{tests/}}} \\
+\hline
+\texttt{serve\_ui.py} & Máy chủ web của Kairos & \hyperref[sec:impl-components]{\ref*{sec:impl-components}} \\
+\texttt{build\_retrieval\_index.py} & Xây chỉ mục từ các video có tệp đánh dấu hoàn tất & \hyperref[sec:method-data]{\ref*{sec:method-data}} \\
+\texttt{download\_keyframes.py} & Tải kho ảnh khung hình đại diện để hiển thị & \hyperref[sec:impl-components]{\ref*{sec:impl-components}} \\
+\texttt{smoke\_demo.py}, \texttt{check\_image\_encoder.py} & Kiểm tra nhanh hệ thống và đường mã hóa ảnh & \hyperref[sec:verification]{\ref*{sec:verification}} \\
+\texttt{notebooks/ingestion/} & Ba sổ tay phát hiện cảnh, chọn khung hình và trích đặc trưng & \hyperref[sec:method-data]{\ref*{sec:method-data}} \\
+\texttt{notebooks/retrieval/} & Sổ tay dịch vụ mã hóa truy vấn chạy trên GPU & \hyperref[sec:impl-encoder]{\ref*{sec:impl-encoder}} \\
+\texttt{tests/} & 406 trường hợp kiểm thử tự động & \hyperref[sec:verify-auto]{\ref*{sec:verify-auto}} \\
+\hline
+\end{tabularx}}
+\end{table}
+
+\subsection{Môi trường và các bước vận hành}
+Hệ thống yêu cầu Python 3.12 và được quản lý bằng công cụ \texttt{uv}; hai ma trận đặc trưng chiếm khoảng $1{,}46$ GB bộ nhớ theo \hyperref[eq:system-memory]{công thức~(\ref*{eq:system-memory})}, và cần khoảng 51 GB dung lượng đĩa nếu tải kho ảnh để hiển thị. Việc tải dữ liệu từ Hugging Face Hub cần biến môi trường \texttt{HF\_TOKEN} có quyền đọc các kho dữ liệu của dự án. Trình tự vận hành từ đầu gồm các lệnh trong khung dưới đây.
+
+Máy chủ phục vụ giao diện tại địa chỉ \url{http://127.0.0.1:8800}. Tài khoản quản trị có tên \texttt{admin}; mật khẩu được lấy từ tham số \texttt{--admin-password} hoặc từ biến môi trường \texttt{KAIROS\_ADMIN\_PASSWORD}, và khi cả hai đều trống, máy chủ sinh một mật khẩu ngẫu nhiên rồi in ra lúc khởi động. Địa chỉ \texttt{ENCODER\_URL} và khóa truy cập do sổ tay dịch vụ mã hóa cung cấp, và thay đổi sau mỗi phiên Colab.
+
+{\setlength{\parfillskip}{0pt plus 1fil}\noindent\begin{minipage}{\linewidth}
+\begin{Verbatim}
+# 1. Cài môi trường, xây chỉ mục và tải kho ảnh (thực hiện một lần)
+uv sync --extra dev --extra retrieval
+uv run python scripts/build_retrieval_index.py --output-dir indexes/dev
+uv run python scripts/download_keyframes.py --workers 8
+# 2a. Chạy máy chủ chỉ với bộ nhớ đệm truy vấn
+uv run python scripts/serve_ui.py --offline
+# 2b. Chạy máy chủ có dịch vụ mã hóa trên Colab
+$env:ENCODER_KEY = "<khóa của phiên Colab>"
+uv run python scripts/serve_ui.py --encoder-url <ENCODER_URL>
+\end{Verbatim}
+\end{minipage}\par}
+
+\subsection{Kiểm tra chất lượng và tái lập báo cáo}
+Bốn bước kiểm tra dưới đây được chạy tự động bằng GitHub Actions cho mọi pull request, và cũng là các bước được dùng trong \hyperref[sec:verify-auto]{Mục~\ref*{sec:verify-auto}}: kiểm tra sổ tay không chứa kết quả thực thi hay khóa truy cập, kiểm tra quy tắc và định dạng mã nguồn, và chạy bộ kiểm thử tự động. Báo cáo được biên dịch bằng XeLaTeX qua tập lệnh \texttt{build.ps1} trong thư mục \texttt{report-do-an}; tập lệnh chạy ba lượt để ổn định mục lục, số trang và tham chiếu chéo.
+
+{\setlength{\parfillskip}{0pt plus 1fil}\noindent\begin{minipage}{\linewidth}
+\begin{Verbatim}
+# Kiểm tra chất lượng mã nguồn
+uv run python scripts/check_notebooks.py
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest
+# Biên dịch báo cáo (trong thư mục report-do-an)
+powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
+\end{Verbatim}
+\end{minipage}\par}

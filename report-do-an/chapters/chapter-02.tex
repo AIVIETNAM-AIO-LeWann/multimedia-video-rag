@@ -1,0 +1,235 @@
+\section{Cơ sở lý thuyết và công trình liên quan}
+\label{ch:background}
+Chương này trình bày nền tảng cho phương pháp của đồ án theo trình tự từ bài toán đến công cụ. \hyperref[sec:moment-retrieval]{Mục~\ref*{sec:moment-retrieval}} định nghĩa bài toán truy hồi khoảnh khắc cùng các đại lượng dùng để mô tả chất lượng kết quả. \hyperref[sec:representation]{Mục~\ref*{sec:representation}} trình bày nguyên lý biểu diễn ảnh và văn bản trong không gian vectơ, các cách kết hợp điểm từ nhiều mô hình và hai mô hình SigLIP 2, BEiT-3. \hyperref[sec:related]{Mục~\ref*{sec:related}} phân tích các hướng nghiên cứu liên quan và hai hệ thống xuất phát của đề tài. Các ví dụ số trong chương được dựng để minh họa nguyên lý, không phải kết quả đo trên dữ liệu của đồ án.
+
+\subsection{Bài toán truy hồi khoảnh khắc video}
+\label{sec:moment-retrieval}
+\subsubsection{Các đơn vị nội dung}
+Một video mang thông tin theo thời gian, và việc tìm kiếm cần phân biệt rõ các đơn vị nội dung liên quan. Khung hình là một ảnh tại một thời điểm. Cảnh quay (\textit{shot}) là chuỗi khung hình liên tục giữa hai lần chuyển cảnh. Khung hình đại diện (\textit{keyframe}) là khung hình được chọn để đại diện cho một phần nội dung, giúp giảm số ảnh cần lưu và so sánh. Khoảnh khắc là khoảng thời gian mà nội dung được mô tả xuất hiện; nó có thể nằm gọn trong một cảnh quay hoặc trải qua nhiều cảnh liên tiếp. \hyperref[tab:units]{Bảng~\ref*{tab:units}} tóm tắt vai trò của từng đơn vị.
+
+\begin{table}[htbp]
+\centering
+\caption{Các đơn vị nội dung trong bài toán truy hồi khoảnh khắc}
+\label{tab:units}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{3.4cm}|Y|Y|}
+\hline
+\rowcolor{tablehead}\thead{Đơn vị} & \thead{Định nghĩa} & \thead{Vai trò khi tìm kiếm} \\
+\hline
+Khung hình & Ảnh tại một thời điểm của video & Bằng chứng thị giác tức thời \\
+Cảnh quay & Chuỗi khung hình liên tục giữa hai lần chuyển cảnh & Đơn vị phân đoạn theo cách dựng hình \\
+Khung hình đại diện & Khung hình được chọn trong một cảnh quay & Giảm số ảnh cần lưu trữ và đối sánh \\
+Khoảnh khắc & Khoảng thời gian chứa nội dung được mô tả & Đơn vị kết quả trả về cho người dùng \\
+\hline
+\end{tabularx}}
+\end{table}
+
+\hyperref[fig:timeline]{Hình~\ref*{fig:timeline}} minh họa quan hệ giữa các đơn vị. Khung hình đại diện giúp phát hiện vùng có nội dung liên quan, nhưng chỉ là các mẫu rời rạc của video: một hành động ngắn có thể diễn ra giữa hai mẫu, và hai mẫu gần nhau có thể gần như giống hệt dù thuộc các giai đoạn khác nhau của sự việc. Ranh giới cảnh quay phản ánh cách ghi hình và dựng phim, còn ranh giới khoảnh khắc phản ánh diễn biến được mô tả trong truy vấn. Hai loại ranh giới đôi khi trùng nhau nhưng nhìn chung là độc lập.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch02-timeline}
+\caption{Quan hệ giữa cảnh quay, khung hình đại diện và khoảnh khắc cần tìm}
+\label{fig:timeline}
+\end{figure}
+
+\subsubsection{Phát biểu bài toán}
+Xét kho video $\mathcal V$, trong đó video $v\in\mathcal V$ có thời lượng $T_v>0$. Một khoảnh khắc được biểu diễn bởi bộ ba
+\begin{equation}
+  m=(v,a,b),\qquad 0\leq a<b\leq T_v,
+  \label{eq:moment}
+\end{equation}
+với $a$ và $b$ lần lượt là thời điểm bắt đầu và kết thúc, tính bằng giây. Video $v$ được biểu diễn bởi tập khung hình đại diện $\mathcal F_v=\{(I_i,t_i)\}_{i=1}^{n_v}$, trong đó $I_i$ là ảnh và $t_i$ là thời điểm của nó. Cho truy vấn văn bản $q$, nhiệm vụ truy hồi là trả về danh sách $K$ khoảnh khắc được sắp theo mức liên quan giảm dần. Đầu ra là một danh sách thay vì một đáp án duy nhất, vì một truy vấn có thể khớp với nhiều đoạn ở các video khác nhau và người dùng cần quan sát để chọn đúng đoạn mình tìm.
+
+Lấy ví dụ truy vấn ``a woman opens a door, then she walks into a kitchen'' (một người phụ nữ mở cửa, sau đó bước vào bếp). Câu này nêu đối tượng, hai hành động và thứ tự giữa chúng. Một ảnh cho thấy người phụ nữ đứng trước cửa phù hợp với vế đầu nhưng chưa xác nhận được vế sau; một ảnh căn bếp phù hợp với bối cảnh của vế sau nhưng chưa cho biết ai vừa bước vào. Vì vậy, bằng chứng của từng ảnh cần được liên kết theo thời gian trong cùng một video thì mới đánh giá được trọn vẹn một câu mô tả nhiều diễn biến.
+
+\subsubsection{Độ đo chất lượng}
+Độ khớp giữa khoảng dự đoán $P=[a,b]$ và khoảng tham chiếu $G=[c,d]$ trong cùng một video được đo bằng tỉ lệ giao trên hợp theo thời gian (\textit{temporal intersection over union}, tIoU):
+\begin{align}
+ L_{\cap} &= \max\{0,\ \min(b,d)-\max(a,c)\},\\
+ \operatorname{tIoU}(P,G) &= \frac{L_{\cap}}{(b-a)+(d-c)-L_{\cap}}.
+ \label{eq:tiou}
+\end{align}
+Do hai khoảng có độ dài dương, mẫu số luôn dương và $\operatorname{tIoU}\in[0,1]$. Giá trị bằng $1$ khi hai khoảng trùng nhau, bằng $0$ khi chúng không giao nhau; hai khoảnh khắc thuộc hai video khác nhau được quy ước có độ khớp bằng $0$. Trong ví dụ ở \hyperref[fig:tiou]{Hình~\ref*{fig:tiou}}, khoảng tham chiếu $[10,20]$ và khoảng dự đoán $[14,24]$ có phần giao dài 6 giây và phần hợp dài 14 giây, cho $\operatorname{tIoU}=3/7\approx0{,}43$. Nếu nới dự đoán thành $[0,30]$ để chắc chắn chứa sự việc, giá trị giảm còn $1/3$. Khoảng quá rộng và khoảng quá hẹp đều bị phạt.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch02-tiou}
+\caption{Phần giao và phần hợp của hai khoảng thời gian trong ví dụ tính tIoU}
+\label{fig:tiou}
+\end{figure}
+
+Để đồng thời xét chất lượng xếp hạng và độ chính xác thời gian, các công trình truy hồi khoảnh khắc trên kho thường dùng tỉ lệ truy vấn có ít nhất một kết quả đạt ngưỡng tIoU $\eta$ trong $K$ kết quả đầu~\cite{lei2020tvr}:
+\begin{equation}
+ \operatorname{R@}K(\eta)=\frac{1}{|\mathcal Q|}
+ \sum_{q\in\mathcal Q}\mathbf 1\!\left[
+ \max_{\substack{m\in\mathcal M_K(q)\\g\in\mathcal G(q)}}
+ \operatorname{tIoU}(m,g)\geq\eta\right],
+ \label{eq:recall}
+\end{equation}
+trong đó $\mathcal Q$ là tập truy vấn, $\mathcal G(q)$ là tập khoảnh khắc tham chiếu của truy vấn $q$, $\mathcal M_K(q)$ là $K$ kết quả đầu và $\mathbf 1[\cdot]$ là hàm chỉ thị. Khi danh sách rỗng, giá trị cực đại được quy ước bằng $0$. Một kết quả chỉ được tính khi vừa nằm trong $K$ vị trí đầu vừa đủ khớp về thời gian, vì vậy độ đo này phản ánh đúng hai yêu cầu của bài toán. Các định nghĩa trên cũng xác định những gì Kairos cần trả về cho mỗi kết quả: video, khoảng thời gian và vị trí trong danh sách.
+
+\subsection{Biểu diễn ảnh và văn bản}
+\label{sec:representation}
+\subsubsection{Không gian biểu diễn chung}
+Ảnh được mô tả bằng giá trị điểm ảnh, văn bản được mô tả bằng chuỗi ký hiệu; hai dạng dữ liệu này không thể so sánh trực tiếp. Các mô hình thị giác và ngôn ngữ giải quyết vấn đề bằng cách học hai phép ánh xạ đưa ảnh và văn bản vào cùng một không gian vectơ, sao cho ảnh và mô tả tương ứng nằm gần nhau~\cite{radford2021clip}. Với mô hình $e$, gọi $f_e$ là bộ mã hóa ảnh và $g_e$ là bộ mã hóa văn bản. Ảnh $I$ và truy vấn $q$ được ánh xạ thành
+\begin{equation}
+ \mathbf x_e=f_e(I)\in\mathbb R^{d_e},\qquad
+ \mathbf z_e=g_e(q)\in\mathbb R^{d_e},
+ \label{eq:embedding}
+\end{equation}
+với $d_e$ là số chiều của không gian đặc trưng (\textit{embedding}). Sự tương ứng giữa hai bộ mã hóa chỉ tồn tại bên trong một mô hình: vectơ ảnh của mô hình này không thể đối sánh với vectơ văn bản của mô hình khác, kể cả khi hai vectơ có cùng số chiều. Kiến trúc gồm hai bộ mã hóa độc lập như vậy được gọi là bộ mã hóa kép (\textit{dual encoder}), với nguyên lý được minh họa trong \hyperref[fig:dualencoder]{Hình~\ref*{fig:dualencoder}}.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch02-dual-encoder}
+\caption{Nguyên lý đối sánh ảnh và truy vấn bằng bộ mã hóa kép}
+\label{fig:dualencoder}
+\end{figure}
+
+Hai vectơ được chuẩn hóa về độ dài đơn vị theo chuẩn $L_2$, và độ tương đồng giữa chúng là cosine của góc xen giữa:
+\begin{equation}
+ \widehat{\mathbf x}_e=\frac{\mathbf x_e}{\|\mathbf x_e\|_2},\qquad
+ \widehat{\mathbf z}_e=\frac{\mathbf z_e}{\|\mathbf z_e\|_2},\qquad
+ s_e(I,q)=\widehat{\mathbf x}_e^{\top}\widehat{\mathbf z}_e\in[-1,1].
+ \label{eq:cosine}
+\end{equation}
+Điểm càng lớn khi hai hướng càng gần nhau trong không gian mà mô hình đã học. Đây là một quan hệ hình học chứ không phải xác suất: điểm $0{,}8$ không có nghĩa ảnh phù hợp với truy vấn với xác suất $80\%$. \hyperref[fig:cosine]{Hình~\ref*{fig:cosine}} minh họa phép tính trong không gian hai chiều, nơi vectơ A cho điểm cao nhất vì có hình chiếu lớn nhất lên hướng truy vấn, còn vectơ C cho điểm âm vì tạo góc tù với hướng đó.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch02-cosine}
+\caption{Minh họa độ tương đồng cosine với các vectơ đơn vị trong mặt phẳng}
+\label{fig:cosine}
+\end{figure}
+
+Với hai vectơ đơn vị, $\|\widehat{\mathbf x}_e-\widehat{\mathbf z}_e\|_2^2=2-2s_e(I,q)$, nên xếp hạng theo cosine giảm dần tương đương xếp hạng theo khoảng cách Euclid tăng dần. Nếu kho có $N$ ảnh và các vectơ đơn vị được xếp thành ma trận $X_e\in\mathbb R^{N\times d_e}$, điểm của mọi ảnh đối với một truy vấn là $\mathbf s_e=X_e\widehat{\mathbf z}_e$, với chi phí $O(Nd_e)$ phép tính. Ưu điểm then chốt của bộ mã hóa kép là ma trận $X_e$ được tính một lần và dùng lại cho mọi truy vấn; khi người dùng tìm kiếm, hệ thống chỉ cần mã hóa câu mô tả và thực hiện một phép nhân ma trận với vectơ.
+
+Cả SigLIP 2 và BEiT-3 đều xây dựng bộ mã hóa trên kiến trúc Transformer~\cite{vaswani2017attention}. Ảnh được chia thành các mảnh vuông kích thước cố định, mỗi mảnh được ánh xạ thành một vectơ cùng thông tin vị trí~\cite{dosovitskiy2021vit}; văn bản được tách thành các token theo bộ tách riêng của từng mô hình. Phép tính cơ bản trong mỗi đầu chú ý là
+\begin{equation}
+ \operatorname{Attention}(Q,K,V)
+ =\operatorname{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\right)V,
+ \label{eq:attention}
+\end{equation}
+trong đó $Q$, $K$, $V$ là các ma trận truy vấn, khóa và giá trị được tạo bằng phép chiếu học được, còn $d_k$ là số chiều của vectơ khóa. Sau nhiều lớp như vậy, các token được tổng hợp thành một vectơ toàn cục đại diện cho cả ảnh hoặc cả câu. Vì toàn bộ nội dung được nén vào một vectơ có số chiều hữu hạn, những chi tiết tinh như quan hệ không gian ``đứng trước'' hay ``đứng sau'', phủ định hoặc số lượng thường khó được phân biệt hơn so với một đối tượng nổi bật trong ảnh.
+
+\subsubsection{Kết hợp điểm từ nhiều mô hình}
+\label{sec:fusion-theory}
+Khi dùng nhiều mô hình, mỗi mô hình cho một dãy điểm riêng trên cùng tập ảnh. Các dãy này có thang đo và phân bố khác nhau, nên không thể cộng trực tiếp. Có ba cách tiếp cận phổ biến.
+
+Cách thứ nhất là chia mỗi điểm cho điểm lớn nhất trong danh sách của mô hình đó rồi lấy tổng có trọng số, như hệ thống của Tran và cộng sự~\cite{tran2025unified}. Cách này đưa điểm về cùng thang $[0,1]$ ở phía trên nhưng không loại bỏ khác biệt về mức nền và độ phân tán giữa hai mô hình.
+
+Cách thứ hai là chuẩn hóa điểm của mỗi mô hình theo phân bố trên toàn kho. Với $\mu_e$ và $\sigma_e$ là trung bình và độ lệch chuẩn của $\mathbf s_e$ trên $N$ ảnh, điểm chuẩn hóa $z_e=(s_e-\mu_e)/\sigma_e$ cho biết một ảnh nổi bật bao nhiêu lần độ lệch chuẩn so với mặt bằng chung của chính mô hình đó. Sau chuẩn hóa, các điểm có thể được cộng với trọng số $w_e\ge0$, $\sum_e w_e=1$.
+
+Cách thứ ba bỏ qua giá trị điểm và chỉ dùng thứ hạng. Phương pháp hợp nhất thứ hạng nghịch đảo (\textit{Reciprocal Rank Fusion}, RRF)~\cite{cormack2009rrf} tính
+\begin{equation}
+ S_{\mathrm{RRF}}(I,q)=\sum_{e}\frac{1}{\kappa+r_e(I,q)},\qquad \kappa>0,
+ \label{eq:rrf}
+\end{equation}
+với $r_e(I,q)$ là thứ hạng (bắt đầu từ 1) của ảnh $I$ trong danh sách của mô hình $e$; giá trị $\kappa=60$ thường được dùng. RRF không phụ thuộc thang điểm, nhưng làm mất thông tin về khoảng cách giữa các ứng viên. Đồ án dùng cách thứ hai làm phương pháp chính vì nó giữ được độ lớn của bằng chứng, yếu tố cần thiết cho các bước tạo khoảnh khắc ở \hyperref[sec:method]{Chương~\ref*{sec:method}}, và dùng RRF cho chế độ xếp hạng từng khung hình.
+
+\subsubsection{Mô hình SigLIP 2}
+SigLIP 2~\cite{tschannen2025siglip2} là họ bộ mã hóa thị giác và ngôn ngữ đa ngôn ngữ, kế thừa SigLIP~\cite{zhai2023siglip}. Đồ án dùng phiên bản \texttt{google/siglip2-so400m-patch16-384}: ảnh đầu vào $384\times384$ điểm ảnh được chia thành lưới $24\times24=576$ mảnh kích thước $16\times16$, và vectơ đầu ra có $1152$ chiều.
+
+Điểm khác biệt của SigLIP so với CLIP là hàm mất mát. Thay vì chuẩn hóa softmax trên toàn bộ lô, SigLIP coi mỗi cặp ảnh và văn bản là một bài toán phân loại nhị phân độc lập: cặp tương ứng hay không tương ứng. Với điểm cosine $s_{ij}$ giữa ảnh $I_i$ và văn bản $q_j$, mất mát của từng cặp là
+\begin{equation}
+ \ell_{ij}=\log\!\left(1+\exp\!\left[-y_{ij}\left(\alpha s_{ij}+\beta\right)\right]\right),
+ \qquad y_{ij}\in\{-1,+1\},
+ \label{eq:sigmoid}
+\end{equation}
+trong đó $y_{ij}=+1$ với cặp tương ứng, $y_{ij}=-1$ với các cặp còn lại trong lô, còn $\alpha>0$ và $\beta$ là hệ số thang và độ lệch được học. \hyperref[fig:sigmoid]{Hình~\ref*{fig:sigmoid}} minh họa cách gán nhãn trong một lô ba cặp. Do không cần chuẩn hóa trên cả lô, mục tiêu sigmoid dễ mở rộng cho lô rất lớn và cho kết quả tốt ngay cả với lô nhỏ~\cite{zhai2023siglip}.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch02-sigmoid}
+\caption{Nhãn cặp ảnh và văn bản trong mục tiêu sigmoid với một lô ba mẫu}
+\label{fig:sigmoid}
+\end{figure}
+
+SigLIP 2 bổ sung vào quá trình huấn luyện một bộ giải mã dự đoán chú thích và vị trí, cơ chế tự chưng cất và dự đoán đặc trưng bị che, cùng dữ liệu đa ngôn ngữ~\cite{tschannen2025siglip2}. Các mục tiêu này cải thiện khả năng hiểu ngữ nghĩa và định vị, nhưng khi truy hồi, đồ án chỉ dùng hai bộ mã hóa ảnh và văn bản. Bộ mã hóa văn bản dùng bộ tách token của Gemma~\cite{gemma2024}, giới hạn đầu vào ở 64 token và được huấn luyện với văn bản viết thường, nên truy vấn cũng được chuyển về chữ thường trước khi mã hóa.
+
+\subsubsection{Mô hình BEiT-3}
+BEiT-3~\cite{wang2023beit3} là mô hình nền tảng đa phương thức dựa trên kiến trúc Multiway Transformer. Trong mỗi khối Multiway, lớp tự chú ý dùng chung tham số cho mọi phương thức, còn mạng truyền thẳng được tách thành các nhánh chuyên biệt cho ảnh và cho văn bản. Khi dùng cho truy hồi, ảnh và văn bản được mã hóa trong hai lượt riêng biệt: mỗi chuỗi token đi qua cùng lớp tự chú ý dùng chung rồi qua nhánh truyền thẳng của phương thức tương ứng, như trong \hyperref[fig:multiway]{Hình~\ref*{fig:multiway}}. Nhờ vậy BEiT-3 vẫn hoạt động như một bộ mã hóa kép và cho phép tính trước vectơ ảnh của toàn kho.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch02-multiway}
+\caption{Mã hóa ảnh và văn bản với lớp tự chú ý dùng chung trong BEiT-3}
+\label{fig:multiway}
+\end{figure}
+
+BEiT-3 được tiền huấn luyện bằng một mục tiêu thống nhất: che một phần token đầu vào và dự đoán lại chúng từ phần còn quan sát được, áp dụng cho ảnh, văn bản và cặp ảnh và văn bản. Với ảnh, mục tiêu dự đoán là mã thị giác rời rạc do bộ tạo token của BEiT~v2 cung cấp~\cite{peng2022beitv2}. Mất mát tổng quát có dạng
+\begin{equation}
+ \mathcal L_{\mathrm{mask}}
+ =-\frac{1}{|\mathcal M|}\sum_{j\in\mathcal M}
+ \log p_\theta\!\left(u_j\mid\widetilde u\right),
+ \label{eq:masked}
+\end{equation}
+trong đó $\mathcal M$ là tập vị trí bị che, $u_j$ là token cần dự đoán, $\widetilde u$ là đầu vào sau khi che và $p_\theta$ là phân bố dự đoán của mô hình. Để phục vụ truy hồi, mô hình được tinh chỉnh tiếp bằng mục tiêu tương phản trên các cặp ảnh và chú thích. Với lô $B$ cặp, thành phần theo chiều ảnh sang văn bản là
+\begin{equation}
+ \mathcal L_{I\rightarrow T}
+ =-\frac1B\sum_{i=1}^{B}
+ \log\frac{\exp(s_{ii}/\tau)}{\sum_{j=1}^{B}\exp(s_{ij}/\tau)},
+ \label{eq:contrastive}
+\end{equation}
+với $\tau>0$ là tham số nhiệt độ; thành phần theo chiều ngược lại được xây dựng tương tự và hai thành phần được lấy trung bình. Đồ án dùng phiên bản BEiT-3 Large, mảnh ảnh $16\times16$, đầu vào $384\times384$, đã được tinh chỉnh cho truy hồi trên COCO; vectơ đầu ra có $1024$ chiều. \hyperref[tab:models]{Bảng~\ref*{tab:models}} tổng hợp cấu hình của hai mô hình.
+
+\begin{table}[htbp]
+\centering
+\caption{Cấu hình hai mô hình được sử dụng trong đồ án}
+\label{tab:models}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{3.3cm}|Y|Y|}
+\hline
+\rowcolor{tablehead}\thead{Đặc điểm} & \thead{SigLIP 2} & \thead{BEiT-3} \\
+\hline
+Phiên bản & So400m, mảnh $16\times16$ & Large, mảnh $16\times16$, tinh chỉnh trên COCO \\
+Kích thước ảnh & $384\times384$ & $384\times384$ \\
+Số chiều vectơ & $1152$ & $1024$ \\
+Mục tiêu học chính & Đối sánh sigmoid theo cặp & Dự đoán token bị che, tinh chỉnh tương phản \\
+Bộ tách token & Gemma, tối đa 64 token & SentencePiece~\cite{kudo2018sentencepiece}, tối đa 64 token \\
+\hline
+\end{tabularx}}
+\end{table}
+
+Hai mô hình khác nhau về dữ liệu huấn luyện, mục tiêu tối ưu và bộ tách token, nên có thể nhìn cùng một ảnh theo những cách khác nhau. Đây là lý do đồ án sử dụng cả hai: khi một mô hình bỏ sót một chi tiết, mô hình còn lại có thể vẫn nhận ra. Việc đối sánh luôn được thực hiện trong không gian riêng của từng mô hình, và chỉ các dãy điểm đã chuẩn hóa mới được kết hợp với nhau.
+
+\subsection{Các công trình liên quan}
+\label{sec:related}
+\subsubsection{Xác định khoảnh khắc theo mô tả}
+Bài toán xác định khoảnh khắc trong một video cho trước được Gao và cộng sự đặt ra cùng với mô hình TALL, dùng cửa sổ trượt nhiều tỉ lệ để tạo đoạn ứng viên rồi chấm điểm theo câu mô tả~\cite{gao2017tall}. 2D-TAN~\cite{zhang2020tan} tổ chức mọi đoạn ứng viên trên một bản đồ hai chiều với hai trục là thời điểm bắt đầu và kết thúc, nhờ đó học được quan hệ giữa các đoạn có ranh giới gần nhau. Moment-DETR~\cite{lei2021qvhighlights} chuyển bài toán thành dự đoán tập hợp bằng kiến trúc Transformer mã hóa và giải mã, trả trực tiếp các khoảng thời gian cùng điểm nổi bật. Các phương pháp này học ranh giới từ dữ liệu có nhãn và giả định video đã được xác định trước. TVR~\cite{lei2020tvr} mở rộng bài toán ra toàn kho, trong đó hệ thống phải đồng thời tìm video và định vị đoạn.
+
+Một hướng gần với đồ án hơn là xác định khoảnh khắc không cần huấn luyện, dựa trên các mô hình thị giác và ngôn ngữ có sẵn. Diwan và cộng sự~\cite{diwan2022zeroshot} tạo ứng viên theo cảnh quay và gộp các cảnh liền kề có điểm cao, cho thấy ranh giới cảnh quay là điểm khởi đầu tốt cho ranh giới khoảnh khắc. TFVTG~\cite{zheng2024tfvtg} chấm một đoạn ứng viên bằng chênh lệch giữa mức liên quan bên trong và bên ngoài đoạn, nhằm ưu tiên những đoạn nổi bật so với vùng xung quanh. Đồ án kế thừa hai ý tưởng này trong bước tạo khoảnh khắc ở \hyperref[sec:method]{Chương~\ref*{sec:method}}.
+
+\subsubsection{Truy hồi video tương tác}
+Trong tìm kiếm video tương tác, danh sách kết quả không phải là điểm kết thúc mà là đầu vào cho lượt tìm tiếp theo. Các hệ thống tham gia Video Browser Showdown (VBS) cho phép người dùng xem ảnh, chọn ứng viên gần đúng, duyệt vùng lân cận và điều chỉnh truy vấn qua nhiều vòng~\cite{rossetto2021vbs}. SOMHunter~\cite{kratochvil2020somhunter} cập nhật điểm của toàn kho theo mô hình Bayes mỗi khi người dùng đánh dấu ảnh phù hợp trong số các ảnh đang hiển thị. VISIONE~\cite{amato2021visione} kết hợp nhiều loại đặc trưng trong một máy tìm kiếm văn bản để hỗ trợ truy vấn đa dạng. Đồ án tham khảo cách tổ chức vòng tương tác của các hệ thống này, cụ thể là cơ chế phản hồi Bayes của SOMHunter, trong khi vẫn giữ giới hạn chỉ dùng đặc trưng ảnh.
+
+\subsubsection{Hai hệ thống xuất phát}
+Tran và cộng sự~\cite{tran2025unified} đề xuất một khung truy hồi khoảnh khắc tương tác gồm bốn thành phần. Mỗi cảnh quay do TransNetV2~\cite{soucek2020transnetv2} phát hiện được lấy bốn khung hình cách đều, sau đó loại các ảnh gần trùng. Điểm của CLIP và BEiT-3 được chia cho giá trị lớn nhất trong danh sách rồi cộng có trọng số. Kết quả được sắp xếp lại bằng cách cộng điểm của các khung hình lân cận. Cuối cùng, từ một khung hình mốc do người dùng chọn, hệ thống dùng hai câu mô tả để dò điểm bắt đầu và điểm kết thúc của khoảnh khắc.
+
+Nguyen-Nhu và cộng sự~\cite{nguyennhu2025grab} dùng cùng cách chọn khung hình, khử trùng lặp bằng băm cảm nhận (pHash) và chỉ dùng BEiT-3 để tìm kiếm. Danh sách ban đầu được sắp xếp lại bằng phương pháp SuperGlobal~\cite{shao2023superglobal} dựa trên vectơ toàn cục của ảnh. Ranh giới khoảnh khắc được tìm bằng cơ chế dò hai chiều thích nghi (ABTS) xuất phát từ khung hình mốc, kết hợp điểm tương đồng với độ ổn định của các ảnh lân cận.
+
+Hai công trình xác lập một bộ khung hợp lý cho truy hồi khoảnh khắc tương tác trên kho lớn, đồng thời cho thấy giá trị của việc kết hợp nhiều mô hình và khai thác ngữ cảnh thời gian. Tuy nhiên, một số tham số quan trọng như trọng số kết hợp, kích thước cửa sổ lân cận hay ngưỡng dừng khi dò ranh giới chưa được công bố, và hiệu quả của từng thành phần được minh họa bằng ví dụ định tính. Kairos giữ nguyên bộ khung của hai hệ thống và thay các bước kinh nghiệm bằng các quy tắc được định nghĩa đầy đủ, như đối chiếu trong \hyperref[tab:seed-comparison]{Bảng~\ref*{tab:seed-comparison}}.
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu Kairos với hai hệ thống xuất phát}
+\label{tab:seed-comparison}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{2.7cm}|Y|Y|}
+\hline
+\rowcolor{tablehead}\thead{Thành phần} & \thead{Hai hệ thống xuất phát} & \thead{Kairos} \\
+\hline
+Khung hình đại diện & TransNetV2, bốn khung cách đều mỗi cảnh, loại ảnh gần trùng & TransNetV2, lấy mẫu theo độ dài cảnh, loại ảnh gần trùng bằng pHash và OpenCLIP \\
+Mô hình & CLIP và BEiT-3, hoặc chỉ BEiT-3 & SigLIP 2 và BEiT-3 \\
+Kết hợp điểm & Chia cho điểm lớn nhất, cộng có trọng số & Chuẩn hóa theo toàn kho, cộng có trọng số, chuẩn hóa lại \\
+Đơn vị kết quả & Khung hình & Khoảnh khắc gồm một hoặc nhiều cảnh quay \\
+Ngữ cảnh thời gian & Cộng điểm lân cận, SuperGlobal & Gộp cảnh vượt ngưỡng, số hạng tương phản \\
+Mô tả nhiều cảnh & Dò hai phía từ khung hình mốc & Căn chỉnh toàn kho bằng quy hoạch động \\
+Tương tác & Chọn mốc, chọn ranh giới thủ công & Tìm tương tự, tìm quanh mốc, phản hồi Bayes \\
+\hline
+\end{tabularx}}
+\end{table}
+
+\subsubsection{Định vị đề tài}
+Các hướng nghiên cứu trên giải quyết những phần khác nhau của bài toán. Mô hình thị giác và ngôn ngữ cung cấp điểm liên quan giữa truy vấn và từng ảnh nhưng không mang thông tin về trình tự. Các phương pháp xác định khoảnh khắc có học mô hình hóa ranh giới tốt nhưng cần dữ liệu có nhãn và thường giả định video đã biết. Các hệ thống tương tác đưa người dùng vào vòng tìm kiếm nhưng phụ thuộc vào chất lượng danh sách ban đầu. Kairos kết hợp ba hướng này trong giới hạn không huấn luyện lại mô hình: điểm của hai bộ mã hóa kép là nguồn bằng chứng, cấu trúc cảnh quay và quy hoạch động đưa thông tin thời gian vào xếp hạng, còn các thao tác tương tác cho phép người dùng điều chỉnh kết quả. \hyperref[sec:method]{Chương~\ref*{sec:method}} trình bày chi tiết phương pháp này.

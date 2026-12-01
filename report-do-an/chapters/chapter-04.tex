@@ -1,0 +1,195 @@
+\section{Thiết kế và hiện thực hệ thống}
+\label{sec:implementation}
+Chương này trình bày cách phương pháp ở \hyperref[sec:method]{Chương~\ref*{sec:method}} được hiện thực thành hệ thống Kairos. \hyperref[sec:impl-req]{Mục~\ref*{sec:impl-req}} xác định các yêu cầu. \hyperref[sec:impl-arch]{Mục~\ref*{sec:impl-arch}} mô tả kiến trúc tổng thể và công nghệ sử dụng. \hyperref[sec:impl-components]{Mục~\ref*{sec:impl-components}} trình bày chi tiết từng thành phần phía máy chủ, và \hyperref[sec:impl-ui]{Mục~\ref*{sec:impl-ui}} trình bày giao diện người dùng.
+
+\subsection{Yêu cầu hệ thống}
+\label{sec:impl-req}
+\subsubsection{Yêu cầu chức năng}
+Kairos phục vụ một quy trình tìm kiếm lặp: người dùng mô tả nội dung cần tìm, quan sát danh sách khoảnh khắc, kiểm tra kỹ một kết quả rồi dùng chính kết quả đó để tìm tiếp. \hyperref[tab:impl-functions]{Bảng~\ref*{tab:impl-functions}} liệt kê các nhóm chức năng hỗ trợ quy trình này cùng thành phần đảm nhiệm.
+
+\begin{table}[htbp]
+\centering
+\caption{Các nhóm chức năng của Kairos}
+\label{tab:impl-functions}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{3.4cm}|Y|P{3.6cm}|}
+\hline
+\rowcolor{tablehead}\thead{Nhóm chức năng} & \thead{Mô tả} & \thead{Thành phần đảm nhiệm} \\
+\hline
+Xác thực & Đăng nhập, duy trì phiên làm việc, đăng xuất & Máy chủ HTTP \\
+Tìm bằng mô tả & Nhập mô tả tiếng Anh, chọn mô hình và chế độ, nhận danh sách khoảnh khắc & Bộ truy hồi, dịch vụ mã hóa \\
+Tìm bằng ảnh & Tìm cảnh giống một khung hình trong kho hoặc một ảnh tải lên & Bộ truy hồi, dịch vụ mã hóa \\
+Kiểm tra kết quả & Xem ảnh lớn, khung hình lân cận và thông tin vị trí & Giao diện, kho ảnh \\
+Tinh chỉnh & Tìm quanh mốc, đánh dấu phù hợp và xếp hạng lại & Bộ truy hồi \\
+Quản lý phiên tìm kiếm & Lịch sử truy vấn, cài đặt số kết quả, giao diện sáng và tối & Giao diện \\
+Theo dõi hệ thống & Xem quy mô dữ liệu và trạng thái dịch vụ mã hóa & Máy chủ HTTP \\
+\hline
+\end{tabularx}}
+\end{table}
+
+\subsubsection{Yêu cầu phi chức năng}
+Ngoài chức năng, hệ thống cần thỏa mãn năm nhóm yêu cầu. Về tính nhất quán, mọi vectơ truy vấn phải được tạo bởi đúng mô hình và phiên bản trọng số đã dùng để trích đặc trưng ảnh trong chỉ mục, và mỗi kết quả hiển thị phải tương ứng đúng với khung hình mà bộ truy hồi đã chấm điểm. Về khả năng phản hồi, một lượt tìm kiếm trên toàn kho cần hoàn tất trong thời gian đủ ngắn cho thao tác tương tác, và thời gian mã hóa được tách khỏi thời gian tìm kiếm để dễ chẩn đoán. Về tính sẵn sàng, những truy vấn đã từng được mã hóa phải tìm được cả khi dịch vụ mã hóa không hoạt động. Về an toàn, mọi dữ liệu chỉ được truy cập sau khi đăng nhập, và kích thước yêu cầu gửi lên được giới hạn. Về tính dễ dùng, giao diện cần trình bày rõ trạng thái của từng lượt tìm kiếm, hỗ trợ bàn phím và hiển thị tốt trên các kích thước màn hình khác nhau.
+
+\subsection{Kiến trúc hệ thống}
+\label{sec:impl-arch}
+Kairos gồm ba khối như \hyperref[fig:system-architecture]{Hình~\ref*{fig:system-architecture}}. Trình duyệt hiển thị giao diện và chỉ giao tiếp với máy chủ cục bộ qua HTTP với dữ liệu dạng JSON. Máy chủ cục bộ giữ toàn bộ dữ liệu truy hồi, xác thực người dùng, điều phối yêu cầu và chạy bộ truy hồi khoảnh khắc. Dịch vụ mã hóa chạy hai mô hình SigLIP 2 và BEiT-3 trên GPU của Google Colab và chỉ được gọi khi cần vectơ cho một văn bản hoặc ảnh mới.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch04-architecture}
+\caption{Kiến trúc tổng thể của Kairos}
+\label{fig:system-architecture}
+\end{figure}
+
+Việc tách dịch vụ mã hóa khỏi máy cục bộ xuất phát từ nhu cầu tài nguyên: hai mô hình cần GPU, trong khi việc tính điểm trên đặc trưng đã có chỉ cần phép nhân ma trận và chạy tốt trên CPU. Nhờ vậy máy cục bộ chỉ cần đủ bộ nhớ để giữ hai ma trận đặc trưng. Đổi lại, việc mã hóa đầu vào mới phụ thuộc vào kết nối mạng và phiên làm việc trên Colab; bộ nhớ đệm vectơ truy vấn ở \hyperref[sec:impl-encoder]{Mục~\ref*{sec:impl-encoder}} được thiết kế để giảm sự phụ thuộc này. \hyperref[tab:impl-stack]{Bảng~\ref*{tab:impl-stack}} tổng hợp công nghệ sử dụng cho từng thành phần.
+
+\begin{table}[htbp]
+\centering
+\caption{Công nghệ sử dụng trong Kairos}
+\label{tab:impl-stack}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{3.8cm}|Y|}
+\hline
+\rowcolor{tablehead}\thead{Thành phần} & \thead{Công nghệ} \\
+\hline
+Máy chủ cục bộ & Python 3.12, máy chủ HTTP đa luồng của thư viện chuẩn \\
+Tính điểm và chỉ mục & NumPy, PyTorch cho phép nhân ma trận, FAISS~\cite{johnson2021faiss} \\
+Siêu dữ liệu & SQLite, tệp kê khai JSON \\
+Giao diện & HTML, CSS và JavaScript thuần trong một tệp duy nhất \\
+Dịch vụ mã hóa & FastAPI trên Google Colab, công khai qua đường hầm Cloudflare \\
+Quản lý và kiểm thử & uv, pytest, Ruff \\
+\hline
+\end{tabularx}}
+\end{table}
+
+\subsection{Hiện thực các thành phần}
+\label{sec:impl-components}
+\subsubsection{Lưu trữ dữ liệu và chỉ mục}
+Dữ liệu truy hồi được tổ chức thành năm thành phần như \hyperref[tab:impl-storage]{Bảng~\ref*{tab:impl-storage}}, cùng dùng chung số hàng đã định nghĩa ở \hyperref[sec:method-data]{Mục~\ref*{sec:method-data}}. Hai chỉ mục FAISS lưu vectơ của hai mô hình ở dạng FP16 với phép đo tích vô hướng chính xác. Bảng SQLite lưu định danh, video, cảnh quay, thời điểm và đường dẫn ảnh của từng khung hình. Tệp kê khai ghi phiên bản lược đồ, phiên bản các tập dữ liệu nguồn, số lượng bản ghi và tên, phiên bản của hai mô hình. Quá trình xây dựng ghi vào một thư mục tạm và chỉ đổi tên thành thư mục đích khi mọi thành phần đã hoàn tất.
+
+\begin{table}[htbp]
+\centering
+\caption{Các thành phần dữ liệu của chỉ mục}
+\label{tab:impl-storage}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{3.5cm}|Y|Y|}
+\hline
+\rowcolor{tablehead}\thead{Thành phần} & \thead{Nội dung} & \thead{Cách sử dụng} \\
+\hline
+Chỉ mục FAISS & Vectơ FP16 của hai mô hình & Nguồn để dựng ma trận tính điểm \\
+Bảng SQLite & Định danh, cảnh quay, thời điểm, đường dẫn ảnh & Ghép số hàng với thông tin hiển thị \\
+Tệp kê khai JSON & Phiên bản lược đồ, dữ liệu nguồn và mô hình & Kiểm tra tính tương thích \\
+Kho ảnh & Một tệp TAR không nén cho mỗi video & Đọc ảnh theo vị trí byte \\
+Ma trận đệm & Hai ma trận FP16 lưu dạng NPY & Nạp nhanh khi khởi động \\
+\hline
+\end{tabularx}}
+\end{table}
+
+Khi khởi động, máy chủ giải mã hai chỉ mục FAISS thành hai ma trận FP16 trong bộ nhớ và lưu chúng thành tệp NPY. Tệp đệm này được nhận diện bằng thời điểm xây dựng chỉ mục và kích thước ma trận, nên lần khởi động sau có thể nạp thẳng mà không cần giải mã lại, và sẽ được tạo lại khi chỉ mục thay đổi. Dung lượng của hai ma trận là
+\begin{equation}
+ M_{\mathrm{vec}}=2N\,(1152+1024)=4352N\ \text{byte},
+ \label{eq:system-memory}
+\end{equation}
+với mỗi giá trị FP16 chiếm 2 byte. Với $N=335\,477$, hai ma trận chiếm khoảng $1{,}46$ GB, đủ nhỏ để giữ toàn bộ trong bộ nhớ của một máy tính cá nhân. Điều này cho phép tính chính xác điểm của mọi khung hình cho từng truy vấn, một yêu cầu bắt buộc của bước chuẩn hóa theo toàn kho ở \hyperref[eq:method-z]{công thức~(\ref*{eq:method-z})}, thay vì chỉ lấy một số láng giềng gần nhất. Phép nhân ma trận với vectơ được thực hiện bằng PyTorch khi có sẵn, nếu không thì bằng NumPy trên từng khối $50\,000$ hàng.
+
+Ảnh của mỗi video được lưu trong một tệp TAR không nén. Lần đầu cần đến một video, máy chủ đọc phần đầu mục của tệp TAR để lập bảng vị trí và kích thước của từng ảnh, rồi giữ bảng này trong bộ nhớ. Mỗi yêu cầu ảnh sau đó chỉ cần dịch tới đúng vị trí và đọc đúng số byte, không phải giải nén hàng trăm nghìn tệp ảnh rời ra đĩa.
+
+\subsubsection{Máy chủ và giao diện lập trình}
+Máy chủ dùng bộ phục vụ HTTP đa luồng của thư viện chuẩn Python, mỗi yêu cầu được xử lý trên một luồng riêng. Các tài nguyên dùng chung như kết nối SQLite và bộ nhớ đệm truy vấn được bảo vệ bằng khóa. \hyperref[tab:system-api]{Bảng~\ref*{tab:system-api}} liệt kê các điểm cuối của giao diện lập trình.
+
+\begin{table}[htbp]
+\centering
+\caption{Các điểm cuối của giao diện lập trình}
+\label{tab:system-api}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{4.4cm}|Y|}
+\hline
+\rowcolor{tablehead}\thead{Điểm cuối} & \thead{Chức năng} \\
+\hline
+\texttt{POST /api/login} & Đăng nhập, tạo phiên làm việc \\
+\texttt{POST /api/logout} & Kết thúc phiên làm việc \\
+\texttt{GET /api/me} & Thông tin tài khoản của phiên hiện tại \\
+\texttt{GET /api/info} & Quy mô dữ liệu và trạng thái dịch vụ mã hóa \\
+\texttt{POST /api/search} & Tìm khoảnh khắc từ mô tả văn bản \\
+\texttt{POST /api/similar} & Tìm cảnh giống một khung hình trong kho \\
+\texttt{POST /api/search\_image} & Tìm cảnh giống một ảnh tải lên \\
+\texttt{POST /api/anchor} & Tìm khoảnh khắc quanh một khung hình mốc \\
+\texttt{POST /api/feedback} & Xếp hạng lại theo các vòng đánh dấu phù hợp \\
+\texttt{GET /api/context} & Các khung hình lân cận của một khung hình \\
+\texttt{GET /img/}\textit{hàng} & Ảnh của một khung hình \\
+\hline
+\end{tabularx}}
+\end{table}
+
+Mọi dữ liệu đầu vào được kiểm tra trước khi đến bộ truy hồi. Thân yêu cầu phải là một đối tượng JSON và không vượt quá 12 MB; ảnh tải lên không vượt quá 8 MB. Truy vấn không được rỗng, tên cấu hình phải thuộc danh sách hỗ trợ, số kết quả được giới hạn trong khoảng từ 1 đến 500 và số hàng phải nằm trong phạm vi của chỉ mục. Lỗi được trả về với mã trạng thái phân biệt rõ nguyên nhân: 400 cho dữ liệu không hợp lệ, 401 khi chưa đăng nhập, 413 khi yêu cầu quá lớn, 429 khi tài khoản đang bị khóa tạm thời và 502 khi dịch vụ mã hóa gặp sự cố. Kết quả tìm kiếm có cùng cấu trúc cho mọi loại yêu cầu: mỗi mục gồm định danh khung hình, video, thời điểm, cảnh quay và khoảnh khắc với điểm đầu, điểm cuối, điểm xếp hạng và các phần truy vấn đã gán; phần thông tin chung ghi cấu hình đã dùng, các phần của truy vấn, trạng thái PRF cùng thời gian mã hóa và thời gian tìm kiếm.
+
+\subsubsection{Dịch vụ mã hóa và bộ nhớ đệm truy vấn}
+\label{sec:impl-encoder}
+Dịch vụ mã hóa là một sổ tay Jupyter chạy trên Google Colab. Sổ tay nạp hai mô hình lên GPU, khởi động một máy chủ FastAPI với các điểm cuối kiểm tra trạng thái, mã hóa văn bản và mã hóa ảnh, rồi công khai máy chủ qua một đường hầm Cloudflare. Mọi yêu cầu tới dịch vụ phải kèm khóa truy cập trong phần đầu HTTP. Mỗi phản hồi gửi kèm phiên bản giao thức, tên và phiên bản trọng số của từng mô hình. Trước khi chấp nhận vectơ, máy chủ cục bộ đối chiếu các thông tin này với tệp kê khai của chỉ mục, đồng thời kiểm tra số chiều, số lượng vectơ và độ dài chuẩn hóa. Nếu có sai khác, yêu cầu bị từ chối thay vì tiếp tục với một cặp vectơ không tương thích.
+
+Bộ nhớ đệm truy vấn lưu các đoạn văn bản đã chuẩn hóa cùng hai vectơ của chúng trong một tệp NPZ trên máy cục bộ. Khi nhận một yêu cầu, máy chủ xác định mọi đoạn văn bản cần dùng, gồm mô tả tổng thể và các phần, rồi chỉ gửi tới dịch vụ mã hóa những đoạn chưa có trong đệm, như \hyperref[fig:system-sequence]{Hình~\ref*{fig:system-sequence}}. Vectơ mới được ghi vào một tệp tạm rồi thay thế tệp đệm, để tệp không bao giờ ở trạng thái ghi dở. Khi chạy ở chế độ ngoại tuyến, mọi truy vấn đã có trong đệm vẫn tìm được bình thường; thao tác tìm cảnh tương tự cũng không cần dịch vụ mã hóa vì dùng vectơ ảnh đã lưu. Chỉ truy vấn mới và ảnh tải lên mới cần dịch vụ hoạt động, và khi đó người dùng nhận được thông báo chỉ rõ cách khắc phục.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch04-sequence}
+\caption{Trình tự xử lý một yêu cầu tìm bằng mô tả văn bản}
+\label{fig:system-sequence}
+\end{figure}
+
+\subsubsection{Xác thực người dùng}
+Kairos dùng một tài khoản quản trị duy nhất. Mật khẩu được lấy từ tham số dòng lệnh hoặc biến môi trường khi khởi động máy chủ; nếu cả hai đều không có, máy chủ sinh một mật khẩu ngẫu nhiên và in ra màn hình. Khi đăng nhập thành công, máy chủ tạo một mã phiên ngẫu nhiên 256 bit và gửi về trình duyệt trong một cookie có thuộc tính \texttt{HttpOnly} và \texttt{SameSite=Strict}, giúp mã phiên không bị đọc bởi mã JavaScript và không được gửi kèm các yêu cầu xuất phát từ trang khác. Phiên làm việc có hiệu lực trong 12 giờ. Việc so sánh tên đăng nhập và mật khẩu dùng phép so sánh thời gian hằng để tránh lộ thông tin qua thời gian phản hồi, và sau 5 lần nhập sai liên tiếp, việc đăng nhập bị khóa trong 30 giây. Mọi điểm cuối \texttt{/api} và \texttt{/img}, trừ đăng nhập và đăng xuất, trả mã 401 khi yêu cầu không kèm phiên hợp lệ. Màn hình đăng nhập được thể hiện ở \hyperref[fig:system-login]{Hình~\ref*{fig:system-login}}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.46\linewidth]{figures/screens/login.png}
+\caption{Màn hình đăng nhập của Kairos}
+\label{fig:system-login}
+\end{figure}
+
+\subsubsection{Trạng thái của một lượt tìm kiếm}
+Phía trình duyệt, mỗi yêu cầu tạo ra một lượt tìm kiếm với vòng đời như \hyperref[fig:system-states]{Hình~\ref*{fig:system-states}}. Khi người dùng gửi yêu cầu, lượt chuyển sang trạng thái đang xử lý. Nếu sau 300 mili giây vẫn chưa có kết quả, giao diện hiển thị khung giữ chỗ có hình dạng giống lưới kết quả; khung này được giữ ít nhất 500 mili giây để bố cục không nhấp nháy. Lượt kết thúc ở một trong ba trạng thái: hoàn tất, có lỗi hoặc đã dừng. Lượt có lỗi giữ nguyên thông báo và cho phép thử lại. Người dùng có thể dừng một yêu cầu đang chờ bằng nút gửi, lúc này đã chuyển thành nút dừng; thao tác dừng hủy việc chờ phản hồi ở trình duyệt. Khi một lượt mới bắt đầu, lượt đã hoàn tất trước đó được thu gọn thành một dòng tóm tắt và có thể mở lại.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch04-states}
+\caption{Vòng đời của một lượt tìm kiếm phía trình duyệt}
+\label{fig:system-states}
+\end{figure}
+
+\subsection{Giao diện người dùng}
+\label{sec:impl-ui}
+\subsubsection{Bố cục tổng thể}
+Giao diện được tổ chức theo dạng hội thoại: mỗi yêu cầu và kết quả của nó tạo thành một lượt, các lượt nối tiếp nhau theo chiều dọc. Cách tổ chức này giữ lại toàn bộ quá trình tìm kiếm, nhờ đó người dùng luôn biết danh sách đang xem được tạo ra từ yêu cầu nào. \hyperref[fig:system-screen]{Hình~\ref*{fig:system-screen}} là ảnh chụp giao diện sau một thao tác tìm cảnh tương tự từ khung hình \texttt{L26\_V100} tại thời điểm 0:00:48, với các vùng chính được đánh số. Dải biểu tượng (1) ở cạnh trái chứa nút đóng mở thanh bên, nút về trang chủ, lịch sử, thông tin dữ liệu, trợ giúp và ảnh đại diện tài khoản. Thanh bên (2) chứa nút tạo tìm kiếm mới và danh sách truy vấn gần đây. Vùng hội thoại hiển thị yêu cầu của người dùng (3) ở bên phải và kết quả tương ứng (4) bên dưới, gồm số khoảnh khắc tìm được, thời gian mã hóa, thời gian tìm kiếm và lưới thẻ kết quả. Mỗi thẻ hiển thị khung hình minh họa, thứ hạng, mã video, thời điểm và khoảng thời gian của khoảnh khắc. Ô nhập (5) ở cuối màn hình nhận mô tả mới hoặc ảnh tải lên, và nút bên phải ô nhập (6) cho biết mô hình cùng chế độ đang chọn.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch04-screen}
+\caption{Giao diện Kairos sau một thao tác tìm cảnh tương tự}
+\label{fig:system-screen}
+\end{figure}
+
+\subsubsection{Chọn mô hình và chế độ tìm kiếm}
+Nút mô hình và chế độ mở một bảng chọn như \hyperref[fig:system-mode]{Hình~\ref*{fig:system-mode}}. Dòng dưới tên chế độ cho biết mô hình đang dùng; nhấn vào dòng này sẽ mở danh sách ba lựa chọn: cả hai mô hình, chỉ SigLIP 2 hoặc chỉ BEiT-3, tương ứng với trọng số $w$ bằng $0{,}5$, $1$ và $0$ trong \hyperref[eq:method-fused]{công thức~(\ref*{eq:method-fused})}. Thanh trượt năm nấc chọn chế độ, từ Frames đến Deep, ánh xạ trực tiếp tới năm cấu hình ở \hyperref[tab:method-configs]{Bảng~\ref*{tab:method-configs}}; mô tả ngắn bên dưới giải thích chế độ đang chọn làm gì. Nút đặt lại đưa cả hai lựa chọn về mặc định là cả hai mô hình với chế độ Full. Lựa chọn được lưu trong trình duyệt và áp dụng cho các lượt tìm kiếm tiếp theo.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/screens/mode.png}
+\caption{Bảng chọn mô hình và chế độ tìm kiếm}
+\label{fig:system-mode}
+\end{figure}
+
+\subsubsection{Kiểm tra và tinh chỉnh kết quả}
+Nhấn vào một thẻ kết quả sẽ mở cửa sổ chi tiết như \hyperref[fig:system-detail]{Hình~\ref*{fig:system-detail}}. Ảnh lớn (1) giúp kiểm tra chi tiết thị giác. Dải khung hình lân cận (2) hiển thị các khung hình trước và sau trong cùng video; khung hình đang xem có viền nhấn, các khung hình thuộc khoảnh khắc có nền nhạt, nhờ đó người dùng thấy được diễn biến và phạm vi của khoảnh khắc. Bảng thông tin (3) ghi mã video, thời điểm, khoảng thời gian của khoảnh khắc, cảnh quay và định danh khung hình. Nhóm nút hành động (4) chứa thao tác tìm cảnh tương tự; với kết quả của truy vấn văn bản, nhóm này có thêm thao tác tìm quanh mốc. Các phím mũi tên trái và phải chuyển sang kết quả trước và sau mà không cần đóng cửa sổ.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch04-detail}
+\caption{Cửa sổ chi tiết của một kết quả}
+\label{fig:system-detail}
+\end{figure}
+
+Với kết quả của truy vấn văn bản, mỗi thẻ có thêm một nút đánh dấu phù hợp. Khi có ít nhất một thẻ được đánh dấu, phía trên ô nhập xuất hiện nút tinh chỉnh; trình duyệt gửi danh sách thẻ được đánh dấu cùng toàn bộ danh sách đang hiển thị của từng vòng tới điểm cuối phản hồi, đúng như mô hình lựa chọn ở \hyperref[eq:method-feedback]{công thức~(\ref*{eq:method-feedback})}. Mỗi lần tinh chỉnh tạo một lượt mới, nên người dùng có thể so sánh danh sách trước và sau.
+
+Lịch sử truy vấn, gồm tối đa 30 mục cùng mô hình và chế độ đã dùng, được lưu trong bộ nhớ của trình duyệt; chọn một mục sẽ chạy lại truy vấn với đúng thiết lập cũ. Giao diện hỗ trợ các phím tắt cho gửi truy vấn, xuống dòng, chuyển kết quả và đóng cửa sổ; người dùng cũng có thể dán ảnh từ bộ nhớ tạm hoặc kéo thả ảnh vào trang để tìm bằng ảnh. Giao diện có hai chế độ hiển thị sáng và tối, và tự điều chỉnh bố cục trên màn hình hẹp bằng cách chuyển thanh bên thành ngăn trượt.
+
+Với kiến trúc trên, phương pháp ở \hyperref[sec:method]{Chương~\ref*{sec:method}} được hiện thực thành một hệ thống gồm máy chủ cục bộ giữ dữ liệu và xử lý truy hồi, dịch vụ mã hóa chạy trên GPU từ xa và giao diện web tổ chức theo lượt. Các cơ chế đồng bộ phiên bản mô hình, bộ nhớ đệm truy vấn và xác thực giúp hệ thống vận hành nhất quán, làm việc được khi không kết nối dịch vụ mã hóa và chỉ cho phép người dùng đã đăng nhập truy cập dữ liệu. \hyperref[sec:verification]{Chương~\ref*{sec:verification}} trình bày việc kiểm thử các thành phần này.

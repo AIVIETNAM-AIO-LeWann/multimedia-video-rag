@@ -1,0 +1,20 @@
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[boxg,text width=2.6cm,minimum height=1.7cm] (list) at (0,0) {\topicon[icongreen]{list-ol}Danh sách\\khoảnh khắc};
+  \node[box,text width=2.6cm,minimum height=1.7cm] (look) at (4.1,0) {\topicon{search-plus}Xem ảnh lớn\\và vùng lân cận};
+  \begin{scope}[every node/.append style={boxa,text width=3.6cm,minimum height=1.25cm,align=center}]
+    \node (sim) at (9.2,1.6) {\ficon[iconamber]{clone}\enspace Tìm cảnh tương tự\\{\small truy vấn bằng ảnh}};
+    \node (anc) at (9.2,0) {\ficon[iconamber]{anchor}\enspace Tìm quanh mốc\\{\small giới hạn trong video}};
+    \node (fb) at (9.2,-1.6) {\ficon[iconamber]{thumbs-up}\enspace Đánh dấu phù hợp\\{\small phản hồi liên quan}};
+  \end{scope}
+  \draw[flow] (list) -- (look);
+  \draw[flow] (look.east) -- ++(0.5,0) |- (sim.west);
+  \draw[flow] (look.east) -- (anc.west);
+  \draw[flow] (look.east) -- ++(0.5,0) |- (fb.west);
+  \begin{scope}[draw=reportgray!80,dashed,line width=0.7pt]
+    \draw (sim.east) -- (11.55,1.6);
+    \draw (anc.east) -- (11.55,0);
+    \draw (fb.east) -- (11.55,-1.6);
+    \draw (11.55,1.6) -- (11.55,-2.75);
+  \end{scope}
+  \draw[flowd] (11.55,-2.75) -| node[note,pos=0.25,below] {mỗi thao tác tạo một lượt kết quả mới trong cùng cuộc tìm kiếm} (list.south);
+\end{tikzpicture}

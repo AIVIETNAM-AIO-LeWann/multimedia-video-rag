@@ -1,0 +1,185 @@
+\documentclass[]{article}
+\usepackage[a4paper,left=2.75cm,right=2.75cm,top=2.5cm,bottom=2.5cm,headheight=34pt,headsep=16pt,footskip=1.35cm]{geometry}
+\usepackage[vietnamese]{babel}
+\usepackage[table]{xcolor}
+\usepackage{fancyhdr}
+\usepackage{indentfirst}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tabularx}
+\usepackage{caption}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,decorations.pathreplacing}
+\usepackage{subcaption}
+\usepackage{fontawesome5}
+\usepackage[section]{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage{fancyvrb}
+\definecolor{reportblue}{HTML}{0B5CAD}
+\definecolor{reportgreen}{HTML}{138A6A}
+\definecolor{reportamber}{HTML}{C9790C}
+\definecolor{reportgray}{HTML}{5C636E}
+% Dòng tiêu đề của mọi bảng: nền xanh nhạt, chữ đậm màu xanh của báo cáo
+\colorlet{tablehead}{reportblue!12}
+\newcommand{\thead}[1]{\textbf{\color{reportblue}#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\captionsetup{labelfont={bf,color=reportblue},labelsep=colon,skip=8pt,hypcap=true}
+\captionsetup[sub]{labelfont=normalfont,skip=4pt}
+\numberwithin{equation}{section}
+\counterwithin{figure}{section}
+\counterwithin{table}{section}
+% Hệ kiểu chung cho mọi hình vẽ của báo cáo
+\tikzset{
+  every picture/.style={font=\fontsize{11}{13.2}\selectfont,line join=round,line cap=round},
+  box/.style={draw=reportblue!75,fill=reportblue!9,rounded corners=3pt,align=center,inner sep=5pt,minimum height=1.05cm,line width=0.6pt},
+  boxg/.style={box,draw=reportgreen!85,fill=reportgreen!10},
+  boxa/.style={box,draw=reportamber!90,fill=reportamber!11},
+  boxn/.style={box,draw=reportgray!55,fill=reportgray!5},
+  flow/.style={-{Latex[length=2.2mm,width=1.7mm]},line width=0.7pt,draw=reportblue!85},
+  flowg/.style={flow,draw=reportgreen!85},
+  flowd/.style={flow,dashed,draw=reportgray!80},
+  group/.style={draw=reportgray!50,dashed,rounded corners=5pt,line width=0.6pt},
+  glabel/.style={font=\fontsize{10}{12}\selectfont\bfseries,text=reportgray},
+  note/.style={font=\fontsize{10}{12}\selectfont,text=reportgray,align=center},
+  small/.style={font=\fontsize{10}{12}\selectfont},
+  marker/.style={circle,fill=reportamber,draw=white,line width=0.8pt,text=white,inner sep=0pt,minimum size=0.55cm,font=\fontsize{10}{10}\selectfont\bfseries},
+  reportnode/.style={box},reportarrow/.style={flow}
+}
+% Biểu tượng trong hình: \ficon đặt cùng dòng, \topicon đặt thành một dòng riêng phía trên nhãn
+\newcommand{\ficon}[2][iconblue]{{\color{#1}\faIcon{#2}}}
+\newcommand{\topicon}[2][iconblue]{{\fontsize{15}{15}\selectfont\ficon[#1]{#2}}\\[3pt]}
+\colorlet{iconblue}{reportblue!85}
+\colorlet{icongreen}{reportgreen}
+\colorlet{iconamber}{reportamber}
+\colorlet{icongray}{reportgray!85}
+% Giả mã và đoạn lệnh trong phụ lục
+\floatname{algorithm}{Thuật toán}
+\renewcommand{\algorithmicrequire}{\textbf{Đầu vào:}}
+\renewcommand{\algorithmicensure}{\textbf{Đầu ra:}}
+\algrenewcommand{\algorithmiccomment}[1]{\hfill{\color{reportgray}$\triangleright$ #1}}
+\fvset{fontsize=\fontsize{10.5}{13}\selectfont,frame=single,rulecolor=\color{reportgray!60},framesep=6pt,xleftmargin=6pt,xrightmargin=6pt}
+% Cho phép hình và bảng chiếm nhiều chỗ hơn trên một trang để tránh khoảng trống lớn
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+\setlength{\textfloatsep}{14pt plus 4pt minus 4pt}
+\setlength{\intextsep}{12pt plus 4pt minus 4pt}
+\newcommand{\tabfont}{\fontsize{12}{14.4}\selectfont\renewcommand{\arraystretch}{1.22}\setlength{\tabcolsep}{5pt}\setlength{\arrayrulewidth}{0.4pt}}
+\usepackage{needspace}
+\usepackage{etoolbox}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{linktoc=all,
+  pdftitle={Truy hồi khoảnh khắc video dựa trên mô tả ngôn ngữ tự nhiên},
+  pdfauthor={Phạm Anh Quốc},
+  pdfsubject={Đồ án cơ sở trong khoa học dữ liệu, HK261},
+  pdfkeywords={truy hồi khoảnh khắc video, SigLIP 2, BEiT-3, Kairos},
+  pdflang={vi}}
+
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\setmainfont{Times New Roman}
+% Phông toán cùng họ Times để chữ số và ký hiệu trong công thức khớp với chữ thân bài
+\setmathfont{TeX Gyre Termes Math}
+% Times New Roman không có ký tự ✓; dùng dấu tích của fontawesome5 trong bảng
+\AtBeginDocument{\renewcommand{\checkmark}{\leavevmode{\color{reportgreen}\faCheck}}}
+\renewcommand{\normalsize}{\fontsize{13}{15.6}\selectfont}
+\renewcommand{\footnotesize}{\fontsize{10}{12}\selectfont}
+\normalsize\setstretch{1.15}
+\setlength{\parindent}{1cm}\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{2em}
+% Dòng cuối của đoạn phải dài ít nhất một phần tư dòng, tránh một chữ đứng trơ trọi
+\setlength{\parfillskip}{0pt plus 0.75\textwidth}
+\raggedbottom
+\clubpenalty=10000\widowpenalty=10000
+\titleformat{\section}{\normalfont\fontsize{18}{22}\selectfont\bfseries\color{reportblue}}{Chương \thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\fontsize{14}{17}\selectfont\bfseries\color{reportblue}}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalfont\fontsize{13}{15.6}\selectfont\bfseries}{\thesubsubsection}{0.6em}{}
+\titlespacing{\section}{0pt}{12pt}{6pt}
+\titlespacing{\subsection}{0pt}{6pt}{0pt}
+\titlespacing{\subsubsection}{0pt}{6pt}{0pt}
+\pretocmd{\subsection}{\Needspace{6\baselineskip}}{}{}
+\pretocmd{\subsubsection}{\Needspace{4\baselineskip}}{}{}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{3}
+% Mục phần đầu trong mục lục: chữ đậm như mục cấp chương nhưng không có khoảng trống phía trên
+\makeatletter
+\newcommand*\l@frontentry[2]{\begingroup\setlength\@tempdima{1.5em}\parindent\z@\rightskip\@pnumwidth\parfillskip-\@pnumwidth\leavevmode\bfseries\advance\leftskip\@tempdima\hskip-\leftskip #1\nobreak\hfil\nobreak\hb@xt@\@pnumwidth{\hss #2}\par\endgroup}
+\makeatother
+% Giảm khoảng trống trước mỗi mục cấp chương trong mục lục để mục lục gọn trong hai trang
+\makeatletter
+\patchcmd{\l@section}{\addvspace{1.0em \@plus\p@}}{\addvspace{0.35em \@plus\p@}}{}{\PackageWarning{report}{toc spacing patch failed}}
+\makeatother
+
+\begin{document} 
+\hypersetup{pageanchor=false}
+\input{frontmatter/cover}
+	%---------------------------------------------
+	%---------------------------------------------
+	%
+	%
+	%		HEADER AND FOOTER
+	%
+	%
+	%---------------------------------------------
+	%---------------------------------------------
+	\pagestyle{fancy}
+	\fancyhf{}
+	\renewcommand{\headrulewidth}{0.5pt}
+	\renewcommand{\footrulewidth}{0.5pt}
+	\fancyhfoffset[L,R]{0.5cm}
+	\lhead{\raisebox{-1pt}{\includegraphics[width=6.2cm]{bk_name_en}}}
+	\rhead{{\fontsize{11}{13.5}\selectfont\bfseries\color{reportblue}ĐỒ ÁN CƠ SỞ TRONG KHOA HỌC DỮ LIỆU}\\{\fontsize{10.5}{13}\selectfont\bfseries KHOA KHOA HỌC ỨNG DỤNG}}
+	\rfoot{Trang \thepage}
+	% Phần đầu (mục lục, danh sách hình và bảng) đánh số La Mã; nội dung chính đánh số từ 1
+	\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+	\renewcommand*{\contentsname}{MỤC LỤC}
+	\renewcommand*{\listfigurename}{DANH SÁCH HÌNH VẼ}
+	\renewcommand*{\listtablename}{DANH SÁCH BẢNG}
+
+	\input{frontmatter/acknowledgements}
+	\clearpage
+	\input{frontmatter/abstract}
+	\clearpage
+	{\setstretch{0.93}\tableofcontents}
+	\clearpage
+	{\setstretch{1.0}\fontsize{13}{14.6}\selectfont\phantomsection\addcontentsline{toc}{frontentry}{Danh sách hình vẽ}\listoffigures}
+	\clearpage
+	{\setstretch{1.0}\fontsize{13}{14.6}\selectfont\phantomsection\addcontentsline{toc}{frontentry}{Danh sách bảng}\listoftables}
+	\clearpage
+	\input{frontmatter/abbreviations}
+	\clearpage
+	\pagenumbering{arabic}
+
+\input{chapters/chapter-01}
+\clearpage
+\input{chapters/chapter-02}
+\clearpage
+\input{chapters/chapter-03}
+\clearpage
+\input{chapters/chapter-04}
+\clearpage
+\input{chapters/chapter-05}
+\clearpage
+\input{chapters/chapter-06}
+\input{references}
+\clearpage
+\appendix
+\titleformat{\section}{\normalfont\fontsize{18}{22}\selectfont\bfseries\color{reportblue}}{Phụ lục \thesection}{0.6em}{}
+\addtocontents{toc}{\protect\setcounter{tocdepth}{1}}
+\addtocontents{toc}{\protect\addvspace{0.35em}\protect\noindent\textbf{Phụ lục}\par}
+\input{chapters/appendix}
+\end{document}
+

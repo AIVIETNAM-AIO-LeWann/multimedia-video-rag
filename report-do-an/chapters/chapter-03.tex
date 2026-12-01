@@ -1,0 +1,275 @@
+\section{Phương pháp truy hồi khoảnh khắc video}
+\label{sec:method}
+Chương này trình bày phương pháp truy hồi của Kairos theo trình tự xử lý dữ liệu. \hyperref[sec:method-overview]{Mục~\ref*{sec:method-overview}} giới thiệu tổng quan quy trình. \hyperref[sec:method-data]{Mục~\ref*{sec:method-data}} mô tả cách chuẩn bị khung hình đại diện và đặc trưng. \hyperref[sec:method-score]{Mục~\ref*{sec:method-score}} trình bày cách xử lý truy vấn và tính điểm bằng chứng, làm cơ sở cho việc tạo, căn chỉnh và xếp hạng khoảnh khắc ở \hyperref[sec:method-moments]{Mục~\ref*{sec:method-moments}}. \hyperref[sec:method-interaction]{Mục~\ref*{sec:method-interaction}} mô tả các cơ chế tinh chỉnh dựa trên tương tác, và \hyperref[sec:method-configs]{Mục~\ref*{sec:method-configs}} tổng hợp các cấu hình cùng tham số mặc định.
+
+\subsection{Tổng quan phương pháp}
+\label{sec:method-overview}
+Quy trình gồm hai giai đoạn như \hyperref[fig:method-overview]{Hình~\ref*{fig:method-overview}}. Giai đoạn chuẩn bị được thực hiện một lần cho toàn kho: phát hiện cảnh quay, chọn khung hình đại diện, trích đặc trưng bằng hai mô hình và xây dựng chỉ mục đồng bộ. Giai đoạn truy hồi được thực hiện cho mỗi yêu cầu: truy vấn được tách thành các phần nếu mô tả nhiều diễn biến, được mã hóa, đối sánh với toàn kho, rồi các khung hình có điểm cao được tổ chức thành khoảnh khắc và xếp hạng. Sau khi quan sát kết quả, người dùng có thể tạo yêu cầu tiếp theo bằng các thao tác tinh chỉnh.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch03-overview}
+\caption{Hai giai đoạn của phương pháp truy hồi trong Kairos}
+\label{fig:method-overview}
+\end{figure}
+
+Đầu vào của giai đoạn truy hồi là một mô tả tiếng Anh, một khung hình trong kho hoặc một ảnh do người dùng tải lên. Đầu ra là danh sách tối đa $K$ khoảnh khắc; mỗi khoảnh khắc gồm video, khoảng thời gian ước lượng, khung hình minh họa, điểm xếp hạng và, nếu có, các phần truy vấn đã được gán vào khoảnh khắc đó. Phương pháp dựa trên ba giả thiết: nội dung cần tìm có dấu hiệu nhìn thấy được trong các khung hình được giữ lại; mỗi phần của một mô tả nhiều diễn biến tương ứng với ít nhất một cảnh quay; và thứ tự thời gian giữa các cảnh quay đủ tin cậy để kiểm tra trình tự diễn biến.
+
+\subsection{Chuẩn bị dữ liệu}
+\label{sec:method-data}
+\subsubsection{Phát hiện cảnh quay và chọn khung hình đại diện}
+Mỗi video được phân đoạn thành các cảnh quay bằng TransNetV2~\cite{soucek2020transnetv2} với ngưỡng chuyển cảnh $0{,}5$. Thay vì lấy một số khung cố định cho mọi cảnh như hai hệ thống xuất phát, Kairos chọn vị trí ứng viên theo độ dài của từng cảnh, như \hyperref[fig:method-sampling]{Hình~\ref*{fig:method-sampling}}. Cảnh ngắn hơn $0{,}5$ giây chỉ lấy khung ở giữa. Cảnh dài từ $0{,}5$ đến dưới $4$ giây lấy ba khung ở các vị trí $15\%$, $50\%$ và $85\%$ độ dài cảnh, tránh hai đầu cảnh nơi hình ảnh thường bị nhòe do hiệu ứng chuyển cảnh. Cảnh từ $4$ giây trở lên bỏ qua $0{,}5$ giây đầu (trừ cảnh mở đầu video), sau đó lấy một khung sau mỗi $2$ giây và luôn giữ khung cuối cảnh. Quy tắc này bảo đảm cảnh dài được lấy mẫu đều đặn, còn cảnh ngắn vẫn có đại diện.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch03-sampling}
+\caption{Quy tắc chọn vị trí khung hình ứng viên theo độ dài cảnh quay}
+\label{fig:method-sampling}
+\end{figure}
+
+Các ứng viên trong cùng một cảnh tiếp tục được lọc gần trùng theo hai tầng. Tầng thứ nhất so mã băm cảm nhận pHash~\cite{zauner2010phash} của ứng viên với ảnh đã giữ liền trước; ứng viên bị loại nếu khoảng cách Hamming không quá 6 bit. Tầng thứ hai so cosine giữa đặc trưng OpenCLIP ViT-B/32~\cite{cherti2023openclip} của hai ảnh; ứng viên bị loại nếu cosine từ $0{,}965$ trở lên. Một ứng viên luôn được giữ nếu nó là ảnh đầu tiên của cảnh hoặc cách ảnh đã giữ liền trước từ $2$ giây trở lên, nhờ đó các đoạn tĩnh kéo dài vẫn được lấy mẫu đều. Khung hình được giữ lại được lưu dưới dạng JPEG chất lượng 92. \hyperref[tab:corpus-stats]{Bảng~\ref*{tab:corpus-stats}} tổng hợp kết quả của bước chuẩn bị trên toàn kho.
+
+\begin{table}[htbp]
+\centering
+\caption{Thống kê kho dữ liệu sau bước chuẩn bị}
+\label{tab:corpus-stats}
+{\tabfont
+\begin{tabularx}{\linewidth}{|Y|P{4.6cm}|}
+\hline
+\rowcolor{tablehead}\thead{Đại lượng} & \thead{Giá trị} \\
+\hline
+Số video (10 nhóm, từ L21 đến L30) & $873$ \\
+Tổng thời lượng & khoảng $130{,}6$ giờ \\
+Thời lượng trung bình của một video & khoảng $9$ phút \\
+Số cảnh quay & $97\,811$ \\
+Số khung hình đại diện & $335\,477$ \\
+Số khung hình đại diện trung bình mỗi cảnh quay & $3{,}43$ \\
+Trung vị số khung hình đại diện mỗi video & $274$ \\
+Trung vị khoảng cách giữa hai khung hình liên tiếp & $1{,}56$ giây \\
+\hline
+\end{tabularx}}
+\end{table}
+
+\subsubsection{Định danh và đồng bộ dữ liệu}
+Mỗi khung hình đại diện được định danh bằng khóa \texttt{frame\_uid} ghép từ mã video và chỉ số khung hình gốc, ví dụ \texttt{L26\_V100:1603}. Khóa này không phụ thuộc vào thứ tự lấy mẫu hay tên tệp ảnh, nên có thể dùng để đối chiếu các sản phẩm được tạo ở những lần xử lý khác nhau. Mỗi bản ghi lưu thêm mã cảnh quay và thời điểm tính bằng giây từ đầu video. Mã cảnh quay chỉ có nghĩa khi đi kèm mã video: hai cảnh cùng số thứ tự ở hai video khác nhau là hai đơn vị độc lập.
+
+Dữ liệu của mỗi video chỉ được dùng khi có tệp đánh dấu hoàn tất hợp lệ, được ghi sau cùng khi mọi sản phẩm của video đó đã được tải lên. Khi xây dựng chỉ mục, tập \texttt{frame\_uid} của mỗi nguồn đặc trưng phải trùng khớp chính xác với tập khung hình của video tương ứng; việc chỉ so sánh số lượng là không đủ, vì hai tập khác nhau vẫn có thể có cùng số phần tử. Sau khi đối chiếu, các bản ghi được sắp theo video rồi theo thời gian và được gán số hàng liên tục từ $0$ đến $N-1$. Số hàng này là định danh chung cho mọi thành phần của chỉ mục: hàng $i$ của cả hai ma trận đặc trưng và bản ghi thứ $i$ của bảng siêu dữ liệu cùng chỉ một khung hình. Chỉ mục chỉ được công bố sau khi toàn bộ quá trình xây dựng hoàn tất, để tránh dùng lẫn dữ liệu của hai phiên bản.
+
+\subsubsection{Trích xuất đặc trưng}
+Mỗi khung hình được mã hóa độc lập bằng hai mô hình đã giới thiệu ở \hyperref[sec:representation]{Mục~\ref*{sec:representation}}, theo đúng quy trình tiền xử lý ảnh của từng mô hình. Vectơ đầu ra được chuẩn hóa $L_2$ và lưu ở dạng số thực 16 bit (FP16). Gọi $\widehat{\mathbf x}^{(e)}_i$ là vectơ đơn vị của khung hình $i$ trong mô hình $e\in\{S,B\}$, lần lượt chỉ SigLIP 2 và BEiT-3. Sau khi đồng bộ, hai ma trận đặc trưng của toàn kho là
+\begin{equation}
+ X^{(S)}\in\mathbb R^{N\times1152},\qquad
+ X^{(B)}\in\mathbb R^{N\times1024},\qquad N=335\,477.
+ \label{eq:method-matrices}
+\end{equation}
+Hai ma trận có chung chỉ số hàng nhưng các cột thuộc hai không gian khác nhau. Sự đồng bộ theo hàng cho phép kết hợp điểm của cùng một khung hình, chứ không cho phép so sánh trực tiếp tọa độ giữa hai mô hình. Mỗi chỉ mục ghi lại tên và phiên bản trọng số của hai mô hình; khi mã hóa truy vấn, hệ thống chỉ chấp nhận vectơ được tạo bởi đúng các phiên bản này.
+
+\subsection{Xử lý truy vấn và tính điểm bằng chứng}
+\label{sec:method-score}
+\subsubsection{Cấu trúc truy vấn}
+Một yêu cầu được biểu diễn bởi mô tả tổng thể $q$ và dãy mô tả thành phần $(q_1,\ldots,q_J)$ sắp theo thứ tự diễn biến. Mô tả tổng thể giữ toàn bộ bối cảnh của câu, còn mỗi mô tả thành phần diễn đạt một diễn biến có thể quan sát. Dãy thành phần chỉ được dùng khi có ít nhất hai phần; với câu chỉ có một diễn biến, hệ thống tìm kiếm bằng mô tả tổng thể.
+
+Bộ tách theo luật của Kairos hoạt động trên câu tiếng Anh và cho kết quả xác định. Câu được tách tại dấu kết thúc câu và tại cụm ``, then''; các cụm chỉ mang thông tin thứ tự mà không mô tả hình ảnh, như ``The clip starts with'' hay ``Then,'', được lược bỏ. Một mảnh ngắn hơn 4 từ được nhập vào phần đứng trước, các phần trùng nhau liền kề được gộp lại, số phần tối đa là 8 và mỗi phần dài tối đa 45 từ để nằm trong giới hạn 64 token của hai bộ mã hóa văn bản. Ví dụ, truy vấn ``A woman opens a door, then she walks into a kitchen, and finally she pours tea'' được tách thành hai phần ``A woman opens a door'' và ``She walks into a kitchen, and finally she pours tea''. Khi giao diện lập trình nhận sẵn danh sách thành phần, danh sách này được ưu tiên hơn kết quả của bộ tách.
+
+Với nhiệm vụ hỏi đáp, câu hỏi ở cuối yêu cầu được tách riêng khỏi phần mô tả cảnh. Chỉ phần mô tả cảnh được dùng để tìm kiếm, vì câu hỏi thường không cho biết khung hình cần tìm trông như thế nào; câu hỏi được giữ lại để người dùng đối chiếu khi quan sát kết quả. Trước khi mã hóa, mọi đoạn văn bản được chuẩn hóa khoảng trắng. SigLIP 2 nhận văn bản đã chuyển về chữ thường theo đúng quy ước huấn luyện của mô hình, còn BEiT-3 nhận văn bản giữ nguyên chữ hoa và chữ thường; cả hai bộ mã hóa đều giới hạn đầu vào ở 64 token.
+
+\subsubsection{Điểm tương đồng, chuẩn hóa và kết hợp}
+Với một đoạn văn bản $u$, là $q$ hoặc một phần $q_j$, gọi $\widehat{\mathbf z}^{(e)}(u)$ là vectơ đơn vị của nó trong mô hình $e$. Điểm tương đồng của khung hình $i$ là
+\begin{equation}
+ s_i^{(e)}(u)=\bigl(\widehat{\mathbf x}^{(e)}_i\bigr)^{\top}\widehat{\mathbf z}^{(e)}(u),
+ \label{eq:method-cosine}
+\end{equation}
+được tính cho cả $N$ khung hình bằng một phép nhân ma trận với vectơ. Điểm của mỗi mô hình được chuẩn hóa theo phân bố trên toàn kho:
+\begin{equation}
+ z_i^{(e)}(u)=\frac{s_i^{(e)}(u)-\mu_e(u)}{\max\{\sigma_e(u),\varepsilon\}},
+ \qquad \varepsilon=10^{-6},
+ \label{eq:method-z}
+\end{equation}
+trong đó $\mu_e(u)$ và $\sigma_e(u)$ là trung bình và độ lệch chuẩn của $N$ giá trị $s_i^{(e)}(u)$. Giá trị $z_i^{(e)}(u)$ cho biết khung hình $i$ nổi bật bao nhiêu lần độ lệch chuẩn so với mặt bằng chung của chính mô hình đó. Hai dãy điểm sau đó được kết hợp có trọng số và chuẩn hóa lại một lần nữa:
+\begin{align}
+ F_i(u)&=w\,z_i^{(S)}(u)+(1-w)\,z_i^{(B)}(u),\qquad 0\leq w\leq1,\\
+ E_i(u)&=\frac{F_i(u)-\mu_F(u)}{\max\{\sigma_F(u),\varepsilon\}}.
+ \label{eq:method-fused}
+\end{align}
+Bước chuẩn hóa thứ hai cần thiết vì phương sai của tổng có trọng số phụ thuộc vào mức tương quan giữa hai dãy điểm, nên $F$ không còn độ lệch chuẩn bằng 1. Sau bước này, $E_i(u)$, gọi là điểm bằng chứng, lại có trung bình 0 và độ lệch chuẩn 1, nhờ đó mọi ngưỡng ở các bước sau được áp dụng trên cùng một thang đo bất kể giá trị của $w$. Trọng số mặc định $w=0{,}5$ cho hai mô hình đóng góp như nhau; $w=1$ và $w=0$ tương ứng với việc chỉ dùng SigLIP 2 hoặc chỉ dùng BEiT-3.
+
+\subsection{Tạo và xếp hạng khoảnh khắc}
+\label{sec:method-moments}
+\subsubsection{Điểm cảnh quay và ngưỡng nhiễu}
+Gọi $\mathcal I_h$ là tập khung hình của cảnh quay $h$. Điểm của cảnh đối với đoạn văn bản $u$ được lấy theo khung hình có bằng chứng mạnh nhất:
+\begin{equation}
+ C_h(u)=\max_{i\in\mathcal I_h}E_i(u).
+ \label{eq:method-shot}
+\end{equation}
+Phép lấy cực đại phù hợp với trường hợp chi tiết cần tìm chỉ xuất hiện trong một vài khung hình của cảnh. Đồng thời, việc tổng hợp theo cảnh bảo đảm mỗi cảnh chỉ đóng góp một giá trị, nên các khung hình gần trùng của cùng một cảnh không còn chiếm nhiều vị trí trong danh sách.
+
+Để quyết định cảnh nào thực sự liên quan, cần một ngưỡng phân biệt tín hiệu với nhiễu. Nếu một video có $n_v$ cảnh đều không liên quan và điểm cảnh của chúng xấp xỉ các biến chuẩn tắc độc lập, thì giá trị lớn nhất trong số đó vẫn có kỳ vọng dương và tăng theo $n_v$. Video càng dài càng dễ có một cảnh đạt điểm cao một cách ngẫu nhiên. Kairos dùng xấp xỉ của Blom~\cite{blom1958statistical} cho kỳ vọng của cực đại này làm ngưỡng nhiễu của video $v$:
+\begin{equation}
+ \tau_v=\begin{cases}
+ 0, & n_v<2,\\[2pt]
+ \max\!\left\{0,\ \Phi^{-1}\!\left(\dfrac{n_v-0{,}375}{n_v+0{,}25}\right)\right\}, & n_v\geq2,
+ \end{cases}
+ \label{eq:method-threshold}
+\end{equation}
+trong đó $\Phi^{-1}$ là hàm nghịch đảo của hàm phân phối tích lũy chuẩn tắc. Một cảnh có $C_h>\tau_v$ là cảnh có bằng chứng vượt mức mà riêng nhiễu đã có thể tạo ra trong một video có cùng số cảnh. Với video trung bình khoảng $100$ cảnh, $\tau_v\approx2{,}5$. Do điểm cảnh thực tế có tương quan và bản thân là cực đại của nhiều khung hình, $\tau_v$ được dùng như một ngưỡng tham chiếu thích nghi theo độ dài video, không phải một kiểm định thống kê có mức ý nghĩa xác định.
+
+\subsubsection{Tạo khoảnh khắc ứng viên}
+Theo cách tạo ứng viên dựa trên cảnh quay của Diwan và cộng sự~\cite{diwan2022zeroshot}, các cảnh liên tiếp trong cùng một video có điểm vượt ngưỡng được gộp thành một khoảnh khắc ứng viên. Những cảnh không thuộc chuỗi vượt ngưỡng nào vẫn có thể trở thành ứng viên đơn, để video chỉ có một cảnh liên quan hoặc có bằng chứng yếu không bị loại hoàn toàn. Mọi chuỗi vượt ngưỡng đều được giữ, còn ứng viên đơn chỉ giữ $5K$ cảnh có điểm cao nhất, vì danh sách cuối cùng không bao giờ cần nhiều hơn số đó. \hyperref[fig:method-proposals]{Hình~\ref*{fig:method-proposals}} minh họa quy tắc trên một video bảy cảnh, có ngưỡng $\tau_v\approx1{,}36$: cảnh 2 và 3 tạo thành ứng viên thứ nhất, cảnh 5 và 6 tạo thành ứng viên thứ hai, còn cảnh 4 nằm dưới ngưỡng nên tách hai chuỗi.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch03-proposals}
+\caption{Gộp các cảnh quay liên tiếp vượt ngưỡng nhiễu thành khoảnh khắc ứng viên}
+\label{fig:method-proposals}
+\end{figure}
+
+Với ứng viên $m$ trải từ cảnh $a_m$ đến cảnh $b_m$, điểm theo mô tả tổng thể là
+\begin{equation}
+ Q_{\mathrm{whole}}(m)=\max_{a_m\leq h\leq b_m}C_h(q)
+ +\gamma\left(\overline C_{\mathrm{in}}(m)-\overline C_{\mathrm{out}}(m)\right),
+ \label{eq:method-contrast}
+\end{equation}
+trong đó $\overline C_{\mathrm{in}}(m)$ là điểm trung bình của các cảnh bên trong ứng viên, $\overline C_{\mathrm{out}}(m)$ là điểm trung bình của tối đa ba cảnh liền trước và ba cảnh liền sau trong cùng video, và $\gamma\geq0$ là trọng số tương phản. Số hạng tương phản, kế thừa từ TFVTG~\cite{zheng2024tfvtg}, ưu tiên những khoảnh khắc nổi bật hơn hẳn vùng xung quanh, và bằng $0$ khi ứng viên không có cảnh lân cận trong cùng video. Với $\gamma=0$, điểm khoảnh khắc chỉ là điểm của cảnh mạnh nhất.
+
+\subsubsection{Căn chỉnh truy vấn nhiều cảnh}
+Khi truy vấn có $J\geq2$ phần, mỗi phần $q_j$ được tính điểm bằng chứng và điểm cảnh theo cùng quy trình, cho dãy $C_h(q_j)$. Lợi ích khi gán phần $j$ vào cảnh $h$ của video $v$ được đo bằng mức vượt ngưỡng nhiễu:
+\begin{equation}
+ g_j(h)=C_h(q_j)-\tau_v.
+ \label{eq:method-gain}
+\end{equation}
+Một đường gán là dãy cặp $(j_1,h_1),\ldots,(j_R,h_R)$ trong cùng một video, với $j_1<\cdots<j_R$ và $h_1\leq\cdots\leq h_R$. Điều kiện thứ tự không giảm cho phép hai phần liên tiếp rơi vào cùng một cảnh, phù hợp khi một cảnh chứa nhiều chi tiết của câu. Một phần có thể không được gán nếu không có cảnh phù hợp, khi đó nó đóng góp lợi ích bằng $0$. Gọi $t_h$ là thời điểm của khung hình đại diện đầu tiên trong cảnh $h$; điểm của đường gán $\pi$ là
+\begin{equation}
+ A(\pi)=\sum_{r=1}^{R}g_{j_r}(h_r)-\lambda\sum_{r=2}^{R}\left(t_{h_r}-t_{h_{r-1}}\right),
+ \label{eq:method-path}
+\end{equation}
+với $\lambda\geq0$ là mức phạt cho mỗi giây cách biệt giữa hai phần liên tiếp. Ngoài mức phạt mềm này, cửa sổ $W$ đặt giới hạn cứng $t_{h_r}-t_{h_{r-1}}\leq W$ giữa hai phần được gán liên tiếp. Hai ràng buộc cùng ngăn việc ghép các dấu hiệu rời rạc ở hai đầu một video dài thành một khoảnh khắc.
+
+Đường gán tốt nhất của mỗi video được tìm bằng quy hoạch động. Gọi $D_j(h)$ là điểm tốt nhất sau khi xét $j$ phần đầu, trong số các đường có phần được gán cuối cùng nằm ở cảnh $h$, và $\mathcal P(h)$ là tập các cảnh đứng trước hoặc trùng $h$ trong cùng video và thỏa giới hạn cửa sổ. Công thức truy hồi là
+\begin{equation}
+\begin{aligned}
+ H_{j-1}(h)&=\max\!\left\{0,\ \max_{u\in\mathcal P(h)}\left[D_{j-1}(u)-\lambda\,(t_h-t_u)\right]\right\},\\
+ D_j(h)&=\max\!\left\{D_{j-1}(h),\ g_j(h)+H_{j-1}(h)\right\},
+\end{aligned}
+ \label{eq:method-dp}
+\end{equation}
+với khởi tạo $D_0(h)=-\infty$ và quy ước cực đại trên tập rỗng bằng $-\infty$. Đại lượng $H_{j-1}(h)$ là giá trị chuyển tiếp tốt nhất tới cảnh $h$, trong đó số hạng $0$ ứng với việc bắt đầu một đường mới. Trong $D_j(h)$, thành phần thứ nhất bỏ qua phần $j$ và thành phần thứ hai gán phần $j$ vào cảnh $h$. Điểm của video là $\max\{0,\max_h D_J(h)\}$, và đường gán được khôi phục bằng các con trỏ lưu trong quá trình tính.
+
+Do $D_{j-1}(u)-\lambda(t_h-t_u)=\left[D_{j-1}(u)+\lambda t_u\right]-\lambda t_h$, cực đại bên trong chỉ phụ thuộc vào $D_{j-1}(u)+\lambda t_u$. Khi không có cửa sổ, đại lượng này được duy trì bằng cực đại tích lũy trong từng video, cho độ phức tạp $O(JH)$ với $H$ là tổng số cảnh của kho. Khi có cửa sổ, cực đại trên đoạn được truy vấn bằng bảng thưa (\textit{sparse table})~\cite{bender2000lca}, cho độ phức tạp $O(JH\log H)$. \hyperref[fig:method-alignment]{Hình~\ref*{fig:method-alignment}} minh họa một truy vấn hai phần trên năm cảnh: đường tốt nhất gán $q_1$ vào cảnh 2 và $q_2$ vào cảnh 4. Với $\lambda=0{,}01$ và khoảng cách $15$ giây giữa hai cảnh, điểm đường là $0{,}9+1{,}2-0{,}01\times15=1{,}95$.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch03-alignment}
+\caption{Căn chỉnh một truy vấn hai phần trên năm cảnh quay của cùng một video}
+\label{fig:method-alignment}
+\end{figure}
+
+Từ đường gán tốt nhất, mỗi cảnh được chọn được mở rộng sang các cảnh lân cận khi điểm của chính phần truy vấn đó còn vượt ngưỡng. Khoảnh khắc nhiều phần trải từ cảnh sớm nhất đến cảnh muộn nhất sau khi mở rộng, và có điểm
+\begin{equation}
+ Q_{\mathrm{parts}}(m)=A(\pi_v^{*})+\max_{a_m\leq h\leq b_m}C_h(q),
+ \label{eq:method-part-score}
+\end{equation}
+trong đó $\pi_v^{*}$ là đường gán tốt nhất của video $v$. Số hạng thứ hai buộc khoảnh khắc cũng phải phù hợp với bối cảnh chung của câu. Mỗi video có tối đa một khoảnh khắc nhiều phần, và chỉ khi đường gán có điểm dương. Danh sách các phần đã được gán được trả về cùng kết quả, để người dùng biết khoảnh khắc khớp với bao nhiêu phần của câu.
+
+\subsubsection{Ước lượng ranh giới thời gian}
+Khoảng thời gian ban đầu của một khoảnh khắc kéo dài từ khung hình đầu tiên của cảnh $a_m$ đến khung hình cuối cùng của cảnh $b_m$. Khung hình minh họa $p$ là khung hình có điểm bằng chứng theo mô tả tổng thể cao nhất trong khoảng. Khi bật tinh chỉnh ranh giới, điểm đầu được dời vào bên trong cảnh đầu tới vị trí bằng chứng tăng mạnh nhất, còn điểm cuối được dời vào bên trong cảnh cuối tới vị trí bằng chứng giảm mạnh nhất:
+\begin{align}
+ i_{\mathrm{start}}&=\operatorname*{arg\,max}_{i\in\mathcal I_{a_m},\ i\leq p}\left(E_i(q)-E_{i-1}(q)\right),\\
+ i_{\mathrm{end}}&=\operatorname*{arg\,max}_{i\in\mathcal I_{b_m},\ i\geq p}\left(E_i(q)-E_{i+1}(q)\right).
+ \label{eq:method-boundary}
+\end{align}
+Ở rìa video, giá trị của khung hình lân cận không tồn tại được thay bằng $0$. Khi nhiều vị trí cùng đạt cực đại, điểm đầu chọn vị trí sớm nhất và điểm cuối chọn vị trí muộn nhất, nên một đường điểm bằng phẳng giữ nguyên ranh giới cảnh. Ràng buộc theo $p$ bảo đảm khung hình minh họa luôn nằm trong khoảng kết quả. \hyperref[fig:method-boundaries]{Hình~\ref*{fig:method-boundaries}} minh họa quy tắc này: điểm đầu dừng ở khung hình có bước tăng lớn nhất của cảnh đầu, điểm cuối dừng ở khung hình ngay trước bước giảm lớn nhất của cảnh cuối. Độ chính xác của ranh giới bị giới hạn bởi khoảng cách giữa hai khung hình đại diện, trung vị khoảng $1{,}6$ giây trên kho dữ liệu.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch03-boundaries}
+\caption{Tinh chỉnh ranh giới trong cảnh đầu và cảnh cuối của một khoảnh khắc}
+\label{fig:method-boundaries}
+\end{figure}
+
+\subsubsection{Hợp nhất danh sách kết quả}
+Khi truy vấn không có dãy thành phần, danh sách kết quả là các ứng viên theo mô tả tổng thể, sắp theo $Q_{\mathrm{whole}}$ giảm dần. Khi có dãy thành phần, các khoảnh khắc nhiều phần được đưa vào trước; những ứng viên theo mô tả tổng thể có cảnh trùng với một khoảnh khắc nhiều phần trong cùng video bị loại, để một vùng nội dung không xuất hiện hai lần. Hai nhóm sau đó được hợp nhất và sắp xếp theo điểm, và $K$ khoảnh khắc đầu tiên được trả về. Do điểm nhiều phần là tổng của lợi ích các phần với điểm mô tả tổng thể, một khoảnh khắc khớp nhiều diễn biến của câu thường đứng trước một khoảnh khắc chỉ khớp bối cảnh chung.
+
+\subsection{Tinh chỉnh dựa trên tương tác}
+\label{sec:method-interaction}
+Kairos cung cấp bốn cơ chế tinh chỉnh, trong đó một cơ chế tự động và ba cơ chế do người dùng kích hoạt từ một kết quả đã có, như \hyperref[fig:method-interaction]{Hình~\ref*{fig:method-interaction}}. Mỗi thao tác tạo ra một lượt kết quả mới, và lượt trước được giữ lại để người dùng có thể quay về.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch03-interaction}
+\caption{Các thao tác tinh chỉnh xuất phát từ một khoảnh khắc trong danh sách}
+\label{fig:method-interaction}
+\end{figure}
+
+\subsubsection{Phản hồi giả liên quan}
+Phản hồi giả liên quan (\textit{pseudo-relevance feedback}, PRF) xuất phát từ ý tưởng của Rocchio~\cite{rocchio1971relevance}: coi các kết quả đầu là phù hợp và dùng chúng để mở rộng truy vấn. Gọi $\mathcal T$ là tập khung hình minh họa của $L=5$ khoảnh khắc đầu. Trọng số của khung hình $i\in\mathcal T$ tỉ lệ với $\max\{E_i(q),0\}^3$; số mũ 3 làm cho các khung hình có bằng chứng mạnh chi phối. Trong mỗi mô hình, trung bình có trọng số của các vectơ ảnh được chuẩn hóa $L_2$ để tạo vectơ tham chiếu, rồi được đối sánh với toàn kho như một truy vấn bằng ảnh. Gọi $E_i^{\mathrm{img}}$ là điểm bằng chứng của lượt này, điểm mới là phép chuẩn hóa trên toàn kho của $E_i(q)+\beta E_i^{\mathrm{img}}$ với $\beta=0{,}5$.
+
+Nếu các kết quả đầu sai, PRF có thể kéo danh sách xa khỏi ý định ban đầu. Vì vậy PRF chỉ được kích hoạt khi khoảnh khắc đầu tiên có điểm từ $\sqrt{2\ln N}$ trở lên, xấp xỉ giá trị lớn nhất mà $N$ biến chuẩn tắc độc lập đạt được một cách ngẫu nhiên; với $N=335\,477$, ngưỡng này khoảng $5{,}05$. Khi điều kiện không thỏa, kết quả giữ nguyên và hệ thống báo rằng PRF không được áp dụng.
+
+\subsubsection{Tìm cảnh tương tự và tìm bằng ảnh}
+Khi người dùng chọn một khung hình trong kho, hai vectơ ảnh đã lưu của khung hình đó được dùng thay cho hai vectơ văn bản trong \hyperref[eq:method-cosine]{công thức~(\ref*{eq:method-cosine})}. Các bước chuẩn hóa, kết hợp, tạo khoảnh khắc và xếp hạng giữ nguyên, nên thao tác này không cần đến dịch vụ mã hóa. Cảnh chứa khung hình nguồn bị loại khỏi kết quả, vì nếu không nó sẽ luôn đứng đầu danh sách. Với ảnh do người dùng tải lên, ảnh được gửi tới dịch vụ mã hóa để lấy hai vectơ, sau đó được xử lý theo cùng cách.
+
+\subsubsection{Tìm quanh mốc}
+Khi người dùng nhận ra một khung hình đúng nội dung nhưng khoảng thời gian chưa phù hợp, họ có thể chọn khung hình đó làm mốc. Việc tìm kiếm khi đó chỉ diễn ra trong video chứa mốc. Với truy vấn nhiều phần, phần có lợi ích lớn nhất tại cảnh chứa mốc được buộc gán vào cảnh đó bằng một khoản cộng rất lớn vào $g_j(h)$, và quy hoạch động tìm cách gán các phần còn lại trước và sau mốc; khoản cộng được trừ đi khi tính điểm hiển thị. Với truy vấn một phần, khoảnh khắc được mở rộng từ cảnh chứa mốc sang hai phía cho đến khi gặp cảnh dưới ngưỡng nhiễu. Kết quả luôn là một khoảnh khắc chứa mốc mà người dùng đã chọn.
+
+\subsubsection{Phản hồi liên quan trực tiếp}
+Người dùng có thể đánh dấu một số kết quả là phù hợp. Theo mô hình của SOMHunter~\cite{kratochvil2020somhunter}, việc chọn ảnh $o$ trong tập ảnh đang hiển thị $D_r$ ở vòng $r$ được xem như một quyết định lựa chọn, với xác suất chọn $o$ khi ảnh mục tiêu là $i$ được mô hình hóa bằng
+\begin{equation}
+ p_r(o\mid i)=\frac{\exp\{-d(i,o)/\rho\}}{\sum_{x\in D_r}\exp\{-d(i,x)/\rho\}},\qquad \rho>0,
+ \label{eq:method-feedback}
+\end{equation}
+trong đó $d(i,o)=w\bigl(1-\widehat{\mathbf x}^{(S)\top}_i\widehat{\mathbf x}^{(S)}_o\bigr)+(1-w)\bigl(1-\widehat{\mathbf x}^{(B)\top}_i\widehat{\mathbf x}^{(B)}_o\bigr)$ là khoảng cosine có trọng số trong hai không gian và $\rho$ là tham số nhiệt độ. Gọi $P_r\subseteq D_r$ là các ảnh được đánh dấu, điểm của khung hình $i$ được cập nhật bằng
+\begin{equation}
+ E_i^{\mathrm{fb}}=E_i(q)+\sum_{r}\sum_{o\in P_r}\log p_r(o\mid i).
+ \label{eq:method-feedback-update}
+\end{equation}
+Mỗi lần đánh dấu làm tăng điểm của những khung hình giống ảnh được chọn hơn so với các ảnh khác đang hiển thị. Những ảnh đã hiển thị nhưng không được chọn đóng vai trò phương án so sánh trong mẫu số, thay vì bị coi là mẫu âm tuyệt đối. Để giới hạn chi phí, chỉ $5000$ khung hình có điểm cao nhất được tính lại; các khung hình còn lại nhận một điểm thấp hơn mọi khung hình trong tập được tính lại, nên không thể vượt lên trên tập này. Từ dãy điểm mới, khoảnh khắc được tạo và xếp hạng lại như ở \hyperref[sec:method-moments]{Mục~\ref*{sec:method-moments}}. Phản hồi tác động lên bằng chứng của mô tả tổng thể; các vòng phản hồi trước được gửi kèm mỗi yêu cầu, nên người dùng có thể tinh chỉnh qua nhiều vòng liên tiếp.
+
+\subsection{Các cấu hình và tham số mặc định}
+\label{sec:method-configs}
+Các thành phần ở trên được tổ chức thành năm cấu hình, tăng dần về mức xử lý, như \hyperref[tab:method-configs]{Bảng~\ref*{tab:method-configs}}. Cấu hình xếp hạng khung hình dùng RRF~\cite{cormack2009rrf} trên hai danh sách và giữ một khung hình mỗi cảnh, đóng vai trò đối chứng gần với cách làm của các hệ thống xuất phát. Bốn cấu hình còn lại cùng dùng điểm bằng chứng và tạo khoảnh khắc như trình bày ở trên; cấu hình đầy đủ là cấu hình mặc định của Kairos. Tên ở cột cuối là tên hiển thị trên giao diện, được trình bày ở \hyperref[sec:implementation]{Chương~\ref*{sec:implementation}}.
+
+\begin{table}[htbp]
+\centering
+\caption{Các cấu hình truy hồi và thành phần được bật trong mỗi cấu hình}
+\label{tab:method-configs}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{2.7cm}|C{1.65cm}|C{1.65cm}|C{1.65cm}|C{1.65cm}|C{1.1cm}|Y|}
+\hline
+\rowcolor{tablehead}\thead{Cấu hình} & \thead{Khoảnh khắc} & \thead{Căn chỉnh} & \thead{Tương phản, cửa sổ} & \thead{Ranh giới} & \thead{PRF} & \thead{Giao diện} \\
+\hline
+\texttt{rrf} & & & & & & Frames \\
+\texttt{v2-moment} & \checkmark & & & & & Moments \\
+\texttt{v2-parts} & \checkmark & \checkmark & & & & Scenes \\
+\texttt{v2-full} & \checkmark & \checkmark & \checkmark & \checkmark & & Full \\
+\texttt{v2-full-prf} & \checkmark & \checkmark & \checkmark & \checkmark & \checkmark & Deep \\
+\hline
+\end{tabularx}}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+\caption{Giá trị mặc định của các tham số trong phương pháp}
+\label{tab:method-params}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{5.2cm}|P{3.0cm}|Y|}
+\hline
+\rowcolor{tablehead}\thead{Tham số} & \thead{Giá trị} & \thead{Vị trí sử dụng} \\
+\hline
+Trọng số SigLIP 2, $w$ & $0{,}5$ & \hyperref[eq:method-fused]{Công thức~(\ref*{eq:method-fused})} \\
+Trọng số tương phản, $\gamma$ & $0{,}5$ & \hyperref[eq:method-contrast]{Công thức~(\ref*{eq:method-contrast})} \\
+Số cảnh lân cận mỗi phía & $3$ & Số hạng tương phản \\
+Mức phạt khoảng cách, $\lambda$ & $0{,}01$ mỗi giây & \hyperref[eq:method-path]{Công thức~(\ref*{eq:method-path})} \\
+Cửa sổ giữa hai phần, $W$ & $300$ giây & Căn chỉnh nhiều phần \\
+Số kết quả trả về, $K$ & $100$ & Hợp nhất danh sách \\
+Số ứng viên đơn tối đa & $5K$ & Tạo khoảnh khắc ứng viên \\
+Số khung hình PRF, $L$ & $5$ & Phản hồi giả liên quan \\
+Hệ số PRF, $\beta$ & $0{,}5$ & Phản hồi giả liên quan \\
+Số khung hình được tính lại & $5000$ & Phản hồi liên quan trực tiếp \\
+Nhiệt độ phản hồi, $\rho$ & $0{,}15$ & \hyperref[eq:method-feedback]{Công thức~(\ref*{eq:method-feedback})} \\
+\hline
+\end{tabularx}}
+\end{table}
+
+\hyperref[tab:method-params]{Bảng~\ref*{tab:method-params}} liệt kê giá trị mặc định của các tham số. Các giá trị này được đặt theo công trình gốc khi có và theo thang thời gian của dữ liệu trong các trường hợp còn lại; chúng chưa được tối ưu trên một tập truy vấn có nhãn và có thể điều chỉnh qua cấu hình.
+
+Xét tổng thể, phương pháp của Kairos chuyển bằng chứng rời rạc trên từng khung hình thành các khoảnh khắc có vị trí thời gian qua bốn bước: chuẩn hóa và kết hợp điểm của hai mô hình trên toàn kho, gộp cảnh quay theo ngưỡng nhiễu, căn chỉnh các phần của truy vấn bằng quy hoạch động và tinh chỉnh ranh giới. Mọi bước đều được định nghĩa bằng công thức tường minh và giữ lại thông tin cần thiết để truy ngược kết quả về khung hình, video và cấu hình đã dùng. \hyperref[sec:implementation]{Chương~\ref*{sec:implementation}} trình bày cách các bước này được hiện thực thành một hệ thống hoàn chỉnh.

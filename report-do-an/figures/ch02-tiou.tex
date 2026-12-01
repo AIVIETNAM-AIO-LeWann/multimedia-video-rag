@@ -1,0 +1,20 @@
+\begin{tikzpicture}[x=0.47cm,y=1cm]
+  \def\rowlabel#1#2{\node[anchor=east] at (7.6,#1) {#2};}
+  \rowlabel{3.0}{Khoảng tham chiếu $G$}
+  \rowlabel{2.1}{Khoảng dự đoán $P$}
+  \rowlabel{1.2}{Phần giao $G\cap P$}
+  \rowlabel{0.3}{Phần hợp $G\cup P$}
+  \foreach \x in {10,14,20,24} \draw[reportgray!45,densely dotted] (\x,-0.25) -- (\x,3.4);
+  \draw[draw=reportblue,fill=reportblue!12,rounded corners=2pt] (10,2.78) rectangle (20,3.22);
+  \draw[draw=reportamber,fill=reportamber!14,rounded corners=2pt] (14,1.88) rectangle (24,2.32);
+  \draw[draw=reportgreen,fill=reportgreen!16,rounded corners=2pt] (14,0.98) rectangle (20,1.42);
+  \draw[draw=reportgray!80,fill=reportgray!10,rounded corners=2pt] (10,0.08) rectangle (24,0.52);
+  \node at (15,3.0) {$[10,20]$};
+  \node at (19,2.1) {$[14,24]$};
+  \node at (17,1.2) {6 giây};
+  \node at (17,0.3) {14 giây};
+  \draw[flow,draw=reportgray] (8.6,-0.25) -- (26.8,-0.25);
+  \foreach \x in {10,14,20,24} \node[small,below,text=reportgray] at (\x,-0.25) {\x};
+  \node[small,anchor=north east,text=reportgray] at (26.8,-0.62) {giây};
+  \node[anchor=west] at (25.2,1.65) {$\operatorname{tIoU}=\dfrac{6}{14}=\dfrac{3}{7}$};
+\end{tikzpicture}

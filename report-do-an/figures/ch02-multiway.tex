@@ -1,0 +1,16 @@
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[boxn,text width=2.2cm] (ti) at (0,1.2) {Token ảnh};
+  \node[boxa,text width=2.2cm] (tt) at (0,-1.2) {Token văn bản};
+  \node[box,text width=2.6cm,minimum height=3.45cm] (att) at (3.75,0) {Tự chú ý\\với tham số\\dùng chung\\$\theta_{\mathrm{attn}}$};
+  \node[boxn,text width=3.1cm] (fv) at (7.85,1.2) {Mạng truyền thẳng\\cho ảnh};
+  \node[boxa,text width=3.1cm] (fl) at (7.85,-1.2) {Mạng truyền thẳng\\cho văn bản};
+  \node[boxg,text width=1.7cm] (vx) at (11.75,1.2) {Vectơ ảnh};
+  \node[boxg,text width=1.7cm] (vz) at (11.75,-1.2) {Vectơ\\văn bản};
+  \draw[flow] (ti.east) -- (ti.east -| att.west);
+  \draw[flow] (tt.east) -- (tt.east -| att.west);
+  \draw[flow] (ti.east -| att.east) -- (fv.west);
+  \draw[flow] (tt.east -| att.east) -- (fl.west);
+  \draw[flow] (fv) -- (vx);
+  \draw[flow] (fl) -- (vz);
+  \node[note,anchor=north,text width=13cm] at (5.9,-2.2) {Hai chuỗi token được xử lý trong hai lượt riêng; chuẩn hóa, kết nối tắt và các lớp lặp lại được lược bỏ.};
+\end{tikzpicture}

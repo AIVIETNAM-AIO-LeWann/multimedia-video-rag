@@ -1,0 +1,22 @@
+\begin{tikzpicture}[x=1.55cm,y=1.25cm]
+  \draw[reportgray] (0.3,0) -- (7.75,0);
+  \draw[flow,draw=reportgray] (0.3,0) -- (0.3,2.95) node[anchor=south,small,text=reportgray] {điểm cảnh $C_h$};
+  \foreach \y in {1,2} {
+    \draw[reportgray] (0.25,\y) -- (0.35,\y) node[small,anchor=east,text=reportgray,xshift=-3pt] {\y};
+  }
+  \foreach \h/\v/\lab/\run in {1/0.2/0{,}2/0,2/2.0/2{,}0/1,3/2.4/2{,}4/1,4/0.5/0{,}5/0,5/1.8/1{,}8/2,6/2.1/2{,}1/2,7/0.1/0{,}1/0} {
+    \ifnum\run=0
+      \draw[draw=reportgray!70,fill=reportgray!12] (\h-0.24,0) rectangle (\h+0.24,\v);
+    \else\ifnum\run=1
+      \draw[draw=reportblue,fill=reportblue!22] (\h-0.24,0) rectangle (\h+0.24,\v);
+    \else
+      \draw[draw=reportgreen,fill=reportgreen!22] (\h-0.24,0) rectangle (\h+0.24,\v);
+    \fi\fi
+    \node[small,above] at (\h,\v) {$\lab$};
+    \node[small,below] at (\h,0) {\h};
+  }
+  \draw[reportamber,densely dashed,line width=0.9pt] (0.3,1.36) -- (7.55,1.36) node[small,anchor=west,text=reportamber!90!black] {$\tau_v\approx1{,}36$};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror},reportblue] (1.72,-0.42) -- (3.28,-0.42) node[midway,below=4pt,text=reportblue,small] {ứng viên 1: cảnh 2--3};
+  \draw[decorate,decoration={brace,amplitude=4pt,mirror},reportgreen] (4.72,-0.42) -- (6.28,-0.42) node[midway,below=4pt,text=reportgreen!90!black,small] {ứng viên 2: cảnh 5--6};
+  \node[small,anchor=west,text=reportgray] at (7.8,0) {cảnh $h$};
+\end{tikzpicture}

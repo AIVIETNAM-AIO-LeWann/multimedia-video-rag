@@ -1,0 +1,24 @@
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % Ba giai đoạn phát triển; mỗi thẻ: biểu tượng, tiêu đề, các việc chính
+  \def\card#1#2#3#4#5#6#7{%
+    \node[#2,text width=4.35cm,minimum height=6.1cm,anchor=north] (#1) at (#3,0) {};
+    \node[anchor=north,font=\fontsize{17}{17}\selectfont,text=#5] at ([yshift=-0.2cm]#1.north) {\faIcon{#4}};
+    \node[anchor=north,text width=4.1cm,align=center,font=\fontsize{11}{13.2}\selectfont\bfseries] at ([yshift=-0.85cm]#1.north) {#6};
+    \draw[draw=reportgray!35] ([xshift=0.2cm,yshift=-1.45cm]#1.north west) -- ([xshift=-0.2cm,yshift=-1.45cm]#1.north east);
+    \node[anchor=north,text width=4.1cm,align=left,small] at ([yshift=-1.6cm]#1.north) {#7};}
+  \card{a}{box}{0}{clipboard-check}{iconblue}{Đánh giá và hiệu chỉnh}{%
+    \textbullet\ Gán nhãn 86 truy vấn KIS và QA\\[3pt]
+    \textbullet\ Đo R@$K$ và tIoU cho năm cấu hình\\[3pt]
+    \textbullet\ Hiệu chỉnh $w$, $\gamma$, $\lambda$, $W$ trên tập phát triển}
+  \card{b}{boxa}{4.95}{flask}{iconamber}{Mở rộng phương pháp}{%
+    \textbullet\ Nhận truy vấn tiếng Việt trực tiếp\\[3pt]
+    \textbullet\ Gộp điểm cảnh mềm thay cho cực đại\\[3pt]
+    \textbullet\ Sắp xếp lại bằng mô hình thị giác và ngôn ngữ lớn\\[3pt]
+    \textbullet\ Phát đoạn video gốc của khoảnh khắc}
+  \card{c}{boxg}{9.9}{rocket}{icongreen}{Triển khai thực tế}{%
+    \textbullet\ Chạy bộ mã hóa trên máy cục bộ\\[3pt]
+    \textbullet\ Nhiều tài khoản, mật khẩu băm, HTTPS\\[3pt]
+    \textbullet\ Chỉ mục xấp xỉ cho kho lớn hơn}
+  \draw[flow] (a.east) -- (b.west);
+  \draw[flow] (b.east) -- (c.west);
+\end{tikzpicture}

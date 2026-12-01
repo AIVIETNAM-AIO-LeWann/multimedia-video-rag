@@ -1,0 +1,16 @@
+\begin{tikzpicture}[x=1.95cm,y=1.05cm]
+  % Tiêu đề cột: cảnh và thời điểm bắt đầu
+  \foreach \h/\t in {1/0,2/5,3/10,4/20,5/25} {
+    \node[align=center] at (\h,2.05) {Cảnh \h\\[-1pt]\small$t_h=\t$ s};
+  }
+  \node at (0.25,1) {$q_1$};
+  \node at (0.25,0) {$q_2$};
+  \foreach \h/\a/\b in {1/-1{,}0/-0{,}8,2/0{,}9/-0{,}3,3/0{,}3/-0{,}2,4/-0{,}5/1{,}2,5/-0{,}8/0{,}4} {
+    \node[draw=reportgray!55,fill=reportgray!5,rounded corners=2pt,minimum width=1.25cm,minimum height=0.66cm] (a\h) at (\h,1) {$\a$};
+    \node[draw=reportgray!55,fill=reportgray!5,rounded corners=2pt,minimum width=1.25cm,minimum height=0.66cm] (b\h) at (\h,0) {$\b$};
+  }
+  \node[draw=reportgreen,line width=1pt,fill=reportgreen!14,rounded corners=2pt,minimum width=1.25cm,minimum height=0.66cm] at (2,1) {$0{,}9$};
+  \node[draw=reportgreen,line width=1pt,fill=reportgreen!14,rounded corners=2pt,minimum width=1.25cm,minimum height=0.66cm] at (4,0) {$1{,}2$};
+  \draw[flowg,line width=0.9pt] (a2.south east) -- (b4.north west);
+  \node[note,anchor=north] at (3,-0.65) {Giá trị trong ô: lợi ích $g_j(h)=C_h(q_j)-\tau_v$. Đường được chọn: $q_1$ ở cảnh 2, $q_2$ ở cảnh 4.};
+\end{tikzpicture}

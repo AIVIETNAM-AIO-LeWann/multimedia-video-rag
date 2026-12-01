@@ -1,0 +1,244 @@
+\section{Kiểm thử và đánh giá vận hành}
+\label{sec:verification}
+Chương này kiểm chứng rằng Kairos hoạt động đúng như thiết kế ở \hyperref[sec:method]{Chương~\ref*{sec:method}} và \hyperref[sec:implementation]{Chương~\ref*{sec:implementation}}. Việc kiểm chứng trả lời bốn câu hỏi: dữ liệu trong chỉ mục có nhất quán hay không, các thuật toán có đúng đặc tả hay không, các chức năng có vận hành trọn vẹn trên giao diện hay không, và thời gian xử lý có đủ nhanh cho thao tác tương tác hay không. \hyperref[sec:verify-setup]{Mục~\ref*{sec:verify-setup}} trình bày phương pháp và môi trường kiểm thử. Các mục tiếp theo lần lượt trình bày kết quả kiểm tra toàn vẹn dữ liệu, kiểm thử tự động, kiểm thử đầu cuối và đo hiệu năng. \hyperref[sec:verify-summary]{Mục~\ref*{sec:verify-summary}} đối chiếu kết quả với các yêu cầu và nêu giới hạn của lượt kiểm thử. Theo phạm vi đã xác định ở \hyperref[sec:intro-scope]{Mục~\ref*{sec:intro-scope}}, chương này không đo chất lượng truy hồi trên tập truy vấn có nhãn.
+
+\subsection{Phương pháp và môi trường kiểm thử}
+\label{sec:verify-setup}
+\subsubsection{Các tầng kiểm thử}
+Việc kiểm thử được tổ chức thành bốn tầng như \hyperref[fig:verify-levels]{Hình~\ref*{fig:verify-levels}}, mỗi tầng nhắm tới một loại sai sót khác nhau. Tầng toàn vẹn dữ liệu kiểm tra trực tiếp chỉ mục thật của 873 video, nhằm phát hiện sai lệch giữa các thành phần dữ liệu. Tầng kiểm thử tự động chạy các hàm và mô-đun trên dữ liệu tổng hợp có đáp án biết trước, nhằm xác nhận từng thuật toán đúng với đặc tả. Tầng kiểm thử đầu cuối điều khiển trình duyệt thực hiện các luồng sử dụng trên giao diện, với máy chủ chạy trên chỉ mục thật. Tầng cuối đo thời gian xử lý của từng cấu hình và thao tác trên chỉ mục thật.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch05-levels}
+\caption{Bốn tầng kiểm thử và kết quả của từng tầng}
+\label{fig:verify-levels}
+\end{figure}
+
+\subsubsection{Vectơ truy vấn thay thế}
+Trong lượt kiểm thử, dịch vụ mã hóa trên Colab không được khởi chạy, nên máy chủ hoạt động ở chế độ ngoại tuyến. Để các luồng tìm bằng mô tả vẫn đi qua đầy đủ các bước xử lý trên dữ liệu thật, bộ nhớ đệm truy vấn được nạp sẵn các vectơ thay thế. Hai khung hình của video \texttt{L26\_V100} được chọn làm nguồn: khung hình $A$ tại giây 48 và khung hình $B$ tại giây 155, cùng thuộc một chương trình nấu ăn. Truy vấn một phần nhận hai vectơ ảnh của $A$; truy vấn hai phần ``a chef and a woman stand in a studio kitchen, then the chef cooks food on the stove'' được bộ tách theo luật chia thành hai phần, phần thứ nhất nhận vectơ của $A$, phần thứ hai nhận vectơ của $B$, còn mô tả tổng thể nhận trung bình chuẩn hóa của hai vectơ. Tệp đệm ghi đúng tên và phiên bản của hai mô hình, nên vẫn qua được bước đối chiếu với tệp kê khai của chỉ mục.
+
+Cách làm này kiểm tra được toàn bộ quy trình từ chuẩn hóa điểm đến căn chỉnh, ranh giới và phản hồi trên quy mô dữ liệu thật, đồng thời biết trước nội dung mà mỗi truy vấn ``nhắm tới''. Ngược lại, nó không phản ánh chất lượng của bộ mã hóa văn bản, vì vectơ truy vấn là vectơ ảnh. Các kết quả về hành vi ở \hyperref[sec:verify-e2e]{Mục~\ref*{sec:verify-e2e}} vì vậy được đọc như bằng chứng về tính đúng của quy trình, không phải về độ chính xác truy hồi.
+
+\subsubsection{Môi trường thực thi}
+Toàn bộ lượt kiểm thử được thực hiện ngày 01/12/2026 trên một máy tính xách tay, với cấu hình như \hyperref[tab:verify-env]{Bảng~\ref*{tab:verify-env}}. Việc tính điểm chạy trên CPU; GPU chỉ cần cho dịch vụ mã hóa và không tham gia lượt đo này.
+
+\begin{table}[htbp]
+\centering
+\caption{Môi trường thực thi lượt kiểm thử}
+\label{tab:verify-env}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{4.2cm}|Y|}
+\hline
+\rowcolor{tablehead}\thead{Thành phần} & \thead{Cấu hình} \\
+\hline
+Bộ xử lý & Intel Core i7-13620H, 16 luồng \\
+Bộ nhớ & 15,7 GB \\
+Hệ điều hành & Windows 11 \\
+Môi trường Python & Python 3.12.14, NumPy 2.5.3, PyTorch 2.14.0 (CPU), FAISS 1.15.1 \\
+Công cụ kiểm thử & pytest 8.4.2, Ruff 0.16.7, Playwright với Chromium, Node.js 24.19 \\
+Phiên bản mã nguồn & Commit \texttt{90f8249} cùng bản sửa lỗi ở \hyperref[sec:verify-bugs]{Mục~\ref*{sec:verify-bugs}} \\
+\hline
+\end{tabularx}}
+\end{table}
+
+\subsection{Kiểm tra toàn vẹn dữ liệu}
+\label{sec:verify-data}
+Mọi kết quả của Kairos đều dựa trên giả định rằng hàng $i$ của hai ma trận đặc trưng và bản ghi thứ $i$ của bảng siêu dữ liệu cùng chỉ một khung hình. Giả định này được kiểm tra trực tiếp trên chỉ mục thật bằng mười phép kiểm tra trong \hyperref[tab:verify-integrity]{Bảng~\ref*{tab:verify-integrity}}. Phép kiểm tra độ dài chuẩn hóa được thực hiện trên $20\,000$ vectơ chọn ngẫu nhiên của mỗi mô hình.
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả kiểm tra toàn vẹn chỉ mục}
+\label{tab:verify-integrity}
+{\tabfont
+\begin{tabularx}{\linewidth}{|Y|P{4.3cm}|C{1.7cm}|}
+\hline
+\rowcolor{tablehead}\thead{Nội dung kiểm tra} & \thead{Giá trị quan sát} & \thead{Kết quả} \\
+\hline
+Số bản ghi siêu dữ liệu khớp tệp kê khai & $335\,477$ & Đạt \\
+Số video khớp tệp kê khai & $873$ & Đạt \\
+Số hàng của hai chỉ mục FAISS & $335\,477$ và $335\,477$ & Đạt \\
+Số chiều của SigLIP 2 và BEiT-3 & $1152$ và $1024$ & Đạt \\
+Số hàng liên tục từ $0$ đến $N-1$ & Không có khoảng trống & Đạt \\
+Định danh \texttt{frame\_uid} duy nhất và đúng dạng & $335\,477$ khóa khác nhau & Đạt \\
+Bản ghi sắp theo video rồi theo thời gian & Thời điểm không giảm & Đạt \\
+Mã cảnh quay không giảm trong mỗi video & Không có vi phạm & Đạt \\
+Sai lệch lớn nhất của độ dài vectơ so với 1 & $2{,}1\times10^{-4}$ và $9{,}7\times10^{-5}$ & Đạt \\
+Số video có kho ảnh để hiển thị & $873/873$ & Đạt \\
+\hline
+\end{tabularx}}
+\end{table}
+
+Sai lệch độ dài vectơ ở mức $10^{-4}$ phù hợp với độ chính xác của số thực 16 bit dùng để lưu trữ, nên không ảnh hưởng đến thứ hạng. Dung lượng đo được của hai ma trận trong bộ nhớ là $1\,459\,995\,904$ byte, đúng bằng giá trị $4352N$ tính theo \hyperref[eq:system-memory]{công thức~(\ref*{eq:system-memory})}. Ngoài ra, công cụ kiểm tra sổ tay xác nhận cả bốn sổ tay của dự án, gồm ba sổ tay trích xuất dữ liệu và sổ tay dịch vụ mã hóa, đều hợp lệ và không chứa kết quả thực thi.
+
+\subsection{Kiểm thử tự động}
+\label{sec:verify-auto}
+\subsubsection{Bộ kiểm thử}
+Bộ kiểm thử tự động gồm $406$ trường hợp, viết bằng pytest. Các trường hợp chạy trên dữ liệu tổng hợp nhỏ, được dựng sao cho đáp án đúng đã biết trước, ví dụ một kho giả lập trong đó một video chứa hai cảnh khớp đúng hai phần của truy vấn theo thứ tự. Dịch vụ mã hóa được thay bằng một máy chủ giả trả vectơ xác định, nên các luồng gọi mạng, kiểm tra phiên bản mô hình và xử lý lỗi được kiểm tra mà không cần GPU. \hyperref[tab:verify-tests]{Bảng~\ref*{tab:verify-tests}} phân bố các trường hợp theo nhóm chức năng.
+
+\begin{table}[htbp]
+\centering
+\caption{Phân bố các trường hợp kiểm thử tự động theo nhóm chức năng}
+\label{tab:verify-tests}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{4.0cm}|Y|C{1.3cm}|}
+\hline
+\rowcolor{tablehead}\thead{Nhóm} & \thead{Nội dung chính} & \thead{Số test} \\
+\hline
+Dữ liệu và chỉ mục & Xây chỉ mục, đối chiếu định danh, lược đồ, đọc ảnh theo vị trí & $21$ \\
+Tính điểm và khoảnh khắc & Chuẩn hóa, kết hợp, ngưỡng nhiễu, tạo ứng viên, tương phản, ranh giới, căn chỉnh & $273$ \\
+Cấu trúc truy vấn & Tách phần theo luật, tách câu hỏi, cấu trúc nhập sẵn & $34$ \\
+Phản hồi trực tiếp & Cập nhật Bayes, kiểm tra các vòng, xếp hạng lại & $8$ \\
+Máy chủ và xác thực & Điểm cuối, kiểm tra đầu vào, mã lỗi, giới hạn kích thước, đăng nhập, phiên, khóa tạm thời & $43$ \\
+Công cụ phân tích & Độ đo tIoU, R@$K$ và các công cụ thống kê đi kèm & $27$ \\
+\hline
+\textbf{Tổng} & & $\mathbf{406}$ \\
+\hline
+\end{tabularx}}
+\end{table}
+
+Toàn bộ $406$ trường hợp đều đạt, không có trường hợp bị bỏ qua, với tổng thời gian chạy $55{,}5$ giây. Nhóm tính điểm và khoảnh khắc chiếm phần lớn vì nó chứa các phép thử so sánh với lời giải vét cạn. Với $176$ bài toán căn chỉnh sinh ngẫu nhiên, gồm căn chỉnh thường, căn chỉnh có cửa sổ và tổng điểm trên mọi đường gán, kết quả của quy hoạch động ở \hyperref[eq:method-dp]{công thức~(\ref*{eq:method-dp})} được đối chiếu với việc liệt kê toàn bộ các đường gán hợp lệ và đều trùng khớp. Đây là bằng chứng trực tiếp rằng phép cập nhật dùng cực đại tích lũy và bảng thưa cho cùng kết quả với định nghĩa gốc.
+
+Về chất lượng mã nguồn, toàn bộ 74 tệp Python của kho mã, gồm thư viện, máy chủ, các công cụ dòng lệnh và mã kiểm thử, đều đạt kiểm tra quy tắc và định dạng của Ruff mà không có vi phạm nào.
+
+\subsubsection{Lỗi phát hiện và khắc phục}
+\label{sec:verify-bugs}
+Quá trình kiểm thử trên dữ liệu thật phát hiện hai lỗi mà bộ kiểm thử trên dữ liệu tổng hợp chưa bao phủ, được tổng hợp trong \hyperref[tab:verify-bugs]{Bảng~\ref*{tab:verify-bugs}}.
+
+\begin{table}[htbp]
+\centering
+\caption{Các lỗi phát hiện trong quá trình kiểm thử}
+\label{tab:verify-bugs}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{2.7cm}|Y|Y|}
+\hline
+\rowcolor{tablehead}\thead{Lỗi} & \thead{Nguyên nhân} & \thead{Cách khắc phục} \\
+\hline
+Phản hồi trực tiếp đưa video đầu kho lên đầu danh sách & Khung hình ngoài tập được tính lại nhận điểm nhỏ nhất ban đầu, trong khi log-xác suất phản hồi kéo cả tập được tính lại xuống thấp hơn mức đó & Gán cho khung hình ngoài tập một điểm thấp hơn mọi khung hình trong tập; thêm test tái hiện \\
+Cột thông tin trong cửa sổ chi tiết bị ngắt dòng & Độ rộng cố định của cột nhãn chiếm chỗ của cột giá trị & Cột nhãn co theo nội dung \\
+\hline
+\end{tabularx}}
+\end{table}
+
+Lỗi thứ nhất đáng chú ý vì nó chỉ xuất hiện ở quy mô thật. Trong cập nhật ở \hyperref[eq:method-feedback-update]{công thức~(\ref*{eq:method-feedback-update})}, mỗi ảnh được đánh dấu đóng góp một số hạng $\log p_r(o\mid i)$ luôn âm. Khi người dùng đánh dấu hai ảnh khác nhau, phần lớn khung hình trong tập $5000$ ứng viên đều xa ít nhất một trong hai ảnh, nên điểm của chúng bị kéo xuống dưới điểm nhỏ nhất của dãy ban đầu. Khi đó hơn $330\,000$ khung hình ngoài tập có cùng một điểm, cao hơn mọi ứng viên, và thứ tự cuối cùng do thứ tự lưu trữ quyết định. Trên chỉ mục thật, năm kết quả đầu sau phản hồi đều thuộc video \texttt{L21\_V001}, video đầu tiên của kho. Lỗi được sửa tận gốc bằng cách bảo đảm mọi khung hình ngoài tập luôn đứng sau tập được tính lại. Một trường hợp kiểm thử tái hiện đúng tình huống này được bổ sung; nó thất bại trên mã cũ và đạt trên mã đã sửa, nâng tổng số kiểm thử của nhóm phản hồi lên $8$.
+
+\subsection{Kiểm thử đầu cuối}
+\label{sec:verify-e2e}
+\subsubsection{Kịch bản trên giao diện}
+Kiểm thử đầu cuối dùng Playwright điều khiển trình duyệt Chromium thực hiện các thao tác như một người dùng: đăng nhập, gõ truy vấn, kéo thanh chọn chế độ, mở cửa sổ chi tiết, đánh dấu kết quả, tải tệp lên và đăng xuất. Máy chủ chạy trên chỉ mục thật với bộ nhớ đệm truy vấn thay thế. Mỗi kịch bản kiểm tra một kết quả quan sát được trên giao diện hoặc mã trạng thái của giao diện lập trình. \hyperref[tab:verify-e2e]{Bảng~\ref*{tab:verify-e2e}} tổng hợp $33$ kịch bản theo nhóm; tất cả đều đạt và không có lỗi JavaScript nào phát sinh trong suốt phiên.
+
+\begin{table}[htbp]
+\centering
+\caption{Các kịch bản kiểm thử đầu cuối trên giao diện}
+\label{tab:verify-e2e}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{3.4cm}|Y|C{1.4cm}|}
+\hline
+\rowcolor{tablehead}\thead{Nhóm} & \thead{Nội dung kiểm tra} & \thead{Đạt} \\
+\hline
+Xác thực & Khóa giao diện khi chưa đăng nhập, mã 401, sai mật khẩu, đăng nhập, đăng xuất & $5/5$ \\
+Tìm bằng mô tả & Truy vấn một phần và hai phần, khoảng thời gian, hai phần được gán, thu gọn lượt cũ & $6/6$ \\
+Chế độ và mô hình & Thanh trượt, chế độ Frames, nút đặt lại & $3/3$ \\
+Kiểm tra và tinh chỉnh & Dải lân cận, chuyển kết quả bằng phím, tìm quanh mốc, đánh dấu và tinh chỉnh & $6/6$ \\
+Tìm bằng ảnh & Tìm cảnh tương tự từ cửa sổ chi tiết & $1/1$ \\
+Xử lý lỗi & Truy vấn chưa có trong đệm, nút thử lại, tệp không phải ảnh, ảnh quá 8 MB & $4/4$ \\
+Quản lý phiên & Lịch sử, tìm trong lịch sử, thông tin dữ liệu, sáng và tối, trang chủ & $5/5$ \\
+Màn hình hẹp & Ngăn trượt ở độ rộng 390 điểm ảnh, không cuộn ngang & $2/2$ \\
+Toàn phiên & Không phát sinh lỗi JavaScript & $1/1$ \\
+\hline
+\textbf{Tổng} & & $\mathbf{33/33}$ \\
+\hline
+\end{tabularx}}
+\end{table}
+
+\subsubsection{Hành vi trên dữ liệu thật}
+Ngoài việc các chức năng chạy được, lượt kiểm thử ghi nhận hành vi của từng bước phương pháp trên dữ liệu thật, tổng hợp trong \hyperref[tab:verify-behaviour]{Bảng~\ref*{tab:verify-behaviour}}. Vì nội dung mà mỗi truy vấn thay thế nhắm tới đã biết trước, có thể đối chiếu trực tiếp kết quả với kỳ vọng.
+
+\begin{table}[htbp]
+\centering
+\caption{Hành vi của các bước phương pháp trên chỉ mục thật}
+\label{tab:verify-behaviour}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{3.0cm}|Y|Y|}
+\hline
+\rowcolor{tablehead}\thead{Tình huống} & \thead{Kỳ vọng} & \thead{Quan sát} \\
+\hline
+Truy vấn một phần & Khoảnh khắc đầu chứa khung hình $A$ & Đúng: khoảnh khắc đầu thuộc \texttt{L26\_V100} và chứa giây 48 \\
+Truy vấn hai phần & Video \texttt{L26\_V100} đứng đầu, cả hai phần được gán & Đúng: hạng 1, hai phần được gán, khoảng 2:19 đến 2:42 \\
+Tìm cảnh tương tự từ $A$ & Không trả lại cảnh nguồn & Đúng: cảnh nguồn bị loại; 10 kết quả đầu thuộc 6 video \\
+Tìm quanh mốc $B$ & Một khoảnh khắc trong video của mốc, chứa mốc & Đúng: khoảng 2:19 đến 2:42 chứa giây 155 \\
+Phản hồi trực tiếp & Hai kết quả được đánh dấu tăng hạng & Đúng: từ hạng 8 và 9 lên hạng 3 và 2 \\
+Phản hồi giả liên quan & Chỉ chạy khi điểm đầu vượt $\sqrt{2\ln N}\approx5{,}05$ & Đúng: điểm đầu $4{,}84$, PRF không chạy \\
+\hline
+\end{tabularx}}
+\end{table}
+
+Kết quả của truy vấn hai phần cho thấy rõ tác dụng của mức phạt khoảng cách. Phần thứ nhất mang vectơ của khung hình tại giây 48, nhưng đường gán tốt nhất lại đặt nó vào một cảnh gần như giống hệt của cùng trường quay ở khoảng giây 139, ngay trước cảnh của phần thứ hai. Tính theo thời điểm bắt đầu cảnh, giữ phần thứ nhất ở cảnh chứa giây 48 làm khoảng cách tới phần thứ hai tăng từ khoảng 12 giây lên khoảng 113 giây; với $\lambda=0{,}01$, mức phạt tăng thêm khoảng $1{,}0$, lớn hơn chênh lệch điểm giữa hai cảnh gần như giống nhau. Quy hoạch động vì vậy chọn một khoảnh khắc gọn hơn, đúng như thiết kế ở \hyperref[eq:method-path]{công thức~(\ref*{eq:method-path})}. Tình huống này cũng minh họa một giới hạn cố hữu của việc chỉ dùng đặc trưng ảnh: khi một cảnh lặp lại nhiều lần trong video, hệ thống không phân biệt được lần xuất hiện nào là lần người dùng muốn tìm.
+
+Kết quả tìm cảnh tương tự từ khung hình $A$ được thể hiện ở \hyperref[fig:system-screen]{Hình~\ref*{fig:system-screen}}. Bốn trong mười kết quả đầu là các cảnh khác của cùng video, sáu kết quả còn lại thuộc năm tập khác của cùng chương trình (\texttt{L26\_V174}, \texttt{L26\_V099}, \texttt{L26\_V137}, \texttt{L26\_V115}, \texttt{L26\_V088}). Đây là hành vi mong muốn của thao tác này: từ một khung hình, người dùng tìm được cùng bối cảnh trong các video khác mà không cần mô tả bằng lời.
+
+\subsubsection{Xử lý đầu vào không hợp lệ}
+Bên cạnh các luồng thành công, bộ truy hồi được gọi trực tiếp với bốn loại đầu vào không hợp lệ: truy vấn chưa có trong bộ nhớ đệm khi chạy ngoại tuyến, truy vấn chỉ gồm khoảng trắng, tên cấu hình không tồn tại và số hàng vượt phạm vi chỉ mục. Cả bốn trường hợp đều bị từ chối với thông báo nêu rõ nguyên nhân, chẳng hạn số hàng được báo là nằm ngoài khoảng từ $0$ đến $335\,476$. Ở tầng máy chủ, các thông báo này được chuyển thành mã 400 và hiển thị trên giao diện bằng lời giải thích kèm hướng khắc phục, như đã kiểm tra ở nhóm xử lý lỗi của \hyperref[tab:verify-e2e]{Bảng~\ref*{tab:verify-e2e}}.
+
+\subsection{Hiệu năng vận hành}
+\label{sec:verify-perf}
+Thời gian xử lý được đo phía máy chủ, tính từ khi nhận yêu cầu đã giải mã đến khi có kết quả đầy đủ, chưa gồm thời gian truyền mạng và hiển thị. Mỗi phép đo được lặp từ 10 đến 30 lần, và giá trị báo cáo là trung vị cùng phân vị 95. Vì vectơ truy vấn được lấy từ bộ nhớ đệm, thời gian mã hóa bằng 0; khi cần mã hóa mới, thời gian này phụ thuộc vào kết nối tới Colab và không được đo trong lượt này. \hyperref[fig:verify-timing]{Hình~\ref*{fig:verify-timing}} biểu diễn trung vị thời gian của năm cấu hình và ba thao tác tương tác, \hyperref[tab:verify-perf]{Bảng~\ref*{tab:verify-perf}} bổ sung các số đo còn lại.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch05-timing}
+\caption{Trung vị thời gian xử lý phía máy chủ trên chỉ mục 335\,477 khung hình}
+\label{fig:verify-timing}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Các số đo hiệu năng trên chỉ mục thật}
+\label{tab:verify-perf}
+{\tabfont
+\begin{tabularx}{\linewidth}{|Y|P{3.0cm}|P{3.0cm}|}
+\hline
+\rowcolor{tablehead}\thead{Đại lượng} & \thead{Trung vị} & \thead{Phân vị 95} \\
+\hline
+Khởi động máy chủ khi đã có ma trận đệm & $8{,}7$ giây & \\
+Tính điểm toàn kho cho một mô hình & $32$ ms & $50$ ms \\
+Cấu hình Full, truy vấn hai phần & $282$ ms & $295$ ms \\
+Cấu hình Deep, truy vấn hai phần & $302$ ms & $321$ ms \\
+Tìm cảnh tương tự & $105$ ms & $124$ ms \\
+Tìm quanh mốc & $201$ ms & $216$ ms \\
+Phản hồi trực tiếp & $154$ ms & $164$ ms \\
+Từ khi nhấn Enter đến khi hiện kết quả, cấu hình Full & $0{,}83$ đến $0{,}87$ giây & \\
+\hline
+\end{tabularx}}
+\end{table}
+
+Một phép nhân ma trận với vectơ trên toàn bộ $335\,477$ khung hình chỉ mất khoảng 32 mili giây cho mỗi mô hình, nên việc tính điểm chính xác trên toàn kho, yêu cầu của bước chuẩn hóa ở \hyperref[eq:method-z]{công thức~(\ref*{eq:method-z})}, không phải là điểm nghẽn. Phần lớn thời gian còn lại dành cho việc tạo và chấm điểm ứng viên. Do đó thời gian phụ thuộc vào số chuỗi cảnh vượt ngưỡng hơn là vào độ dài câu: với cấu hình Moments, truy vấn một phần có phân bố điểm tập trung hơn, tạo nhiều ứng viên hơn và mất 161 ms, trong khi truy vấn hai phần chỉ mất 87 ms. Cấu hình Full và Deep thêm số hạng tương phản và tinh chỉnh ranh giới cho mọi ứng viên, nên tốn khoảng 280 đến 300 ms. PRF trong cấu hình Deep không được kích hoạt ở các truy vấn này, nên thời gian gần bằng cấu hình Full; khi được kích hoạt, nó cần thêm một lượt tính điểm toàn kho cho mỗi mô hình.
+
+Ở phía người dùng, thời gian từ khi nhấn Enter đến khi lưới kết quả xuất hiện là $0{,}83$ đến $0{,}87$ giây. Con số này lớn hơn thời gian xử lý của máy chủ chủ yếu do quy tắc hiển thị khung giữ chỗ ở \hyperref[fig:system-states]{Hình~\ref*{fig:system-states}}: khi yêu cầu kéo dài quá 300 ms, khung giữ chỗ được hiện và giữ tối thiểu 500 ms để bố cục không nhấp nháy. Mọi thao tác trên máy chủ đều hoàn tất dưới $0{,}35$ giây ở phân vị 95, đủ nhanh cho một quy trình tìm kiếm lặp nhiều lượt.
+
+\subsection{Đánh giá chung}
+\label{sec:verify-summary}
+\subsubsection{Mức đáp ứng yêu cầu}
+\hyperref[tab:verify-requirements]{Bảng~\ref*{tab:verify-requirements}} đối chiếu các yêu cầu phi chức năng ở \hyperref[sec:impl-req]{Mục~\ref*{sec:impl-req}} với bằng chứng thu được. Cả năm nhóm yêu cầu đều có bằng chứng trực tiếp từ ít nhất một tầng kiểm thử.
+
+\begin{table}[htbp]
+\centering
+\caption{Đối chiếu yêu cầu phi chức năng với bằng chứng kiểm thử}
+\label{tab:verify-requirements}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{2.9cm}|Y|C{1.9cm}|}
+\hline
+\rowcolor{tablehead}\thead{Yêu cầu} & \thead{Bằng chứng} & \thead{Đánh giá} \\
+\hline
+Tính nhất quán & Mười phép kiểm tra toàn vẹn đạt; vectơ sai phiên bản mô hình bị từ chối trong kiểm thử tự động & Đáp ứng \\
+Khả năng phản hồi & Mọi thao tác dưới $0{,}35$ giây ở phân vị 95; thời gian mã hóa và tìm kiếm được báo riêng & Đáp ứng \\
+Tính sẵn sàng & Toàn bộ kiểm thử đầu cuối chạy ở chế độ ngoại tuyến với bộ nhớ đệm truy vấn & Đáp ứng \\
+An toàn & Mã 401 khi chưa đăng nhập, khóa sau 5 lần sai, mã 413 với yêu cầu quá 12 MB, từ chối ảnh quá 8 MB & Đáp ứng \\
+Tính dễ dùng & Thông báo lỗi kèm hướng khắc phục, phím tắt, giao diện sáng và tối, ngăn trượt trên màn hình hẹp & Đáp ứng \\
+\hline
+\end{tabularx}}
+\end{table}
+
+\subsubsection{Giới hạn của lượt kiểm thử}
+Kết quả trên cần được đọc trong bốn giới hạn. Thứ nhất, dịch vụ mã hóa thật không tham gia lượt kiểm thử: chất lượng vectơ văn bản, thời gian mã hóa qua mạng và đường mã hóa ảnh tải lên chỉ được kiểm tra bằng máy chủ giả, chưa được đo với mô hình thật trên Colab. Thứ hai, các truy vấn thay thế xác nhận tính đúng của quy trình xử lý nhưng không đo được độ chính xác truy hồi; việc đo này cần một tập truy vấn có nhãn, nằm ngoài phạm vi đồ án. Thứ ba, các số đo hiệu năng được lấy trên một máy với một người dùng và không đánh giá khả năng chịu tải đồng thời. Thứ tư, các tham số mặc định ở \hyperref[tab:method-params]{Bảng~\ref*{tab:method-params}} chưa được hiệu chỉnh trên dữ liệu, nên hành vi quan sát được, chẳng hạn ở truy vấn hai phần, phản ánh lựa chọn tham số hiện tại.
+
+Trong phạm vi các giới hạn này, bốn tầng kiểm thử cho thấy Kairos có dữ liệu nhất quán, các thuật toán đúng đặc tả, các chức năng vận hành trọn vẹn trên giao diện và thời gian xử lý phù hợp cho tương tác. Lượt kiểm thử trên dữ liệu thật cũng phát hiện và khắc phục được một lỗi của bước phản hồi trực tiếp mà dữ liệu tổng hợp không làm lộ ra. \hyperref[sec:conclusion]{Chương~\ref*{sec:conclusion}} tổng kết những kết quả đạt được của đồ án, các hạn chế còn lại và hướng phát triển.

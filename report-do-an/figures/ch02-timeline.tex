@@ -1,0 +1,29 @@
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % Trục thời gian
+  \draw[flow,draw=reportgray] (0,0) -- (14.6,0);
+  \foreach \x/\t in {0/0,3.5/7,7/14,10.5/21,14/28} {
+    \draw[reportgray] (\x,0.07) -- (\x,-0.07) node[small,below,text=reportgray] {\t\,s};
+  }
+  % Cảnh quay
+  \foreach \a/\b/\name in {0/4.2/Cảnh quay 1,4.2/9.4/Cảnh quay 2,9.4/14/Cảnh quay 3} {
+    \draw[draw=reportblue!65,fill=reportblue!6,rounded corners=2pt] (\a+0.04,1.35) rectangle (\b-0.04,2.05);
+    \node at ({(\a+\b)/2},1.70) {\name};
+  }
+  \foreach \x in {4.2,9.4} \draw[reportblue!60,densely dashed] (\x,0.05) -- (\x,1.35);
+  % Khung hình đại diện
+  \foreach \x in {0.9,2.4,3.7,5.0,6.3,7.6,8.9,10.4,12.0,13.3} {
+    \draw[reportgray!45,densely dotted] (\x,0.05) -- (\x,0.55);
+    \fill[reportblue] (\x,0.72) circle (2.4pt);
+  }
+  % Khoảnh khắc cần tìm
+  \draw[draw=reportgreen,fill=reportgreen!12,rounded corners=2pt] (5.7,2.55) rectangle (11.3,3.25);
+  \node[text=reportgreen!90!black] at (8.5,2.9) {Khoảnh khắc cần tìm $[a,b]$};
+  \foreach \x in {5.7,11.3} \draw[reportgreen,densely dashed] (\x,2.55) -- (\x,0.05);
+  % Chú giải
+  \fill[reportblue] (0.15,-1.05) circle (2.4pt);
+  \node[small,anchor=west] at (0.35,-1.05) {Khung hình đại diện};
+  \draw[reportblue!60,densely dashed] (4.0,-1.05) -- (4.6,-1.05);
+  \node[small,anchor=west] at (4.75,-1.05) {Ranh giới cảnh quay};
+  \draw[reportgreen,densely dashed] (8.55,-1.05) -- (9.15,-1.05);
+  \node[small,anchor=west] at (9.3,-1.05) {Ranh giới khoảnh khắc};
+\end{tikzpicture}

@@ -1,0 +1,34 @@
+% Trung vị thời gian xử lý phía máy chủ (mili giây), đo trên chỉ mục 335 477 khung hình.
+\begin{tikzpicture}[x=0.03cm,y=1cm]
+  \def\bh{0.26}
+  % Lưới dọc và trục
+  \foreach \t in {0,50,100,150,200,250,300} {
+    \draw[reportgray!25] (\t,0.35) -- (\t,-7.75);
+    \node[small,text=reportgray,anchor=north] at (\t,-7.8) {\t};
+  }
+  \node[small,text=reportgray,anchor=north west] at (318,-7.8) {ms};
+  % Năm cấu hình: hai thanh mỗi dòng (truy vấn một phần, truy vấn hai phần)
+  \foreach \y/\name/\a/\b/\la/\lb in {
+    0/Frames/84.1/79.0/84/79,
+    -1.05/Moments/160.6/86.6/161/87,
+    -2.10/Scenes/153.9/279.8/154/280,
+    -3.15/Full/294.4/282.2/294/282,
+    -4.20/Deep/292.4/301.6/292/302} {
+    \node[anchor=east] at (-6,\y) {\name};
+    \fill[reportblue!70] (0,\y+0.02) rectangle (\a,\y+0.02+\bh);
+    \fill[reportamber!75] (0,\y-0.02-\bh) rectangle (\b,\y-0.02);
+    \node[small,anchor=west] at (\a+3,\y+0.02+\bh/2) {\la};
+    \node[small,anchor=west] at (\b+3,\y-0.02-\bh/2) {\lb};
+  }
+  \draw[reportgray!60,densely dashed] (-95,-4.75) -- (330,-4.75);
+  % Thao tác tương tác
+  \foreach \y/\name/\v/\l in {-5.30/Tìm cảnh tương tự/104.7/105,-6.20/Tìm quanh mốc/200.6/201,-7.10/Phản hồi trực tiếp/154.4/154} {
+    \node[anchor=east] at (-6,\y) {\name};
+    \fill[reportgreen!70] (0,\y-\bh/2) rectangle (\v,\y+\bh/2);
+    \node[small,anchor=west] at (\v+3,\y) {\l};
+  }
+  \draw[reportgray] (0,0.35) -- (0,-7.75);
+  % Chú giải
+  \fill[reportblue!70] (170,0.55) rectangle (182,0.79); \node[small,anchor=west] at (184,0.67) {truy vấn một phần};
+  \fill[reportamber!75] (280,0.55) rectangle (292,0.79); \node[small,anchor=west] at (294,0.67) {hai phần};
+\end{tikzpicture}

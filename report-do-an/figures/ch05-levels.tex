@@ -1,0 +1,17 @@
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % Bốn tầng kiểm thử, mỗi thẻ: biểu tượng và tên tầng, dữ liệu dùng, đối tượng kiểm tra, kết quả
+  \foreach \i/\st/\ic/\icol/\title/\data/\target/\res in {
+    0/box/database/iconblue/Toàn vẹn dữ liệu/Chỉ mục thật/{Đồng bộ định danh, số chiều, chuẩn hóa}/10 kiểm tra đạt,
+    1/box/vial/iconblue/Kiểm thử tự động/Dữ liệu tổng hợp/{Hàm, mô-đun, máy chủ, xác thực}/406 test đạt,
+    2/boxa/mouse-pointer/iconamber/Kiểm thử đầu cuối/{Chỉ mục thật, trình duyệt}/Luồng sử dụng trên giao diện/33 kịch bản đạt,
+    3/boxg/stopwatch/icongreen/Đo hiệu năng/Chỉ mục thật/Thời gian của từng cấu hình và thao tác/Dưới 0{,}35 giây} {
+    \node[\st,text width=3.25cm,minimum height=5.3cm,anchor=north,align=center] (c\i) at (\i*3.8,0) {};
+    \node[anchor=north,font=\fontsize{17}{17}\selectfont,text=\icol] at ([yshift=-0.2cm]c\i.north) {\faIcon{\ic}};
+    \node[anchor=north,text width=3.0cm,align=center,font=\fontsize{11}{13.2}\selectfont\bfseries] at ([yshift=-0.85cm]c\i.north) {\title};
+    \draw[draw=reportgray!35] ([xshift=0.2cm,yshift=-1.95cm]c\i.north west) -- ([xshift=-0.2cm,yshift=-1.95cm]c\i.north east);
+    \node[anchor=north,text width=3.0cm,align=center,small,text=reportgray] at ([yshift=-2.05cm]c\i.north) {\data};
+    \node[anchor=north,text width=3.0cm,align=center,small] at ([yshift=-3.05cm]c\i.north) {\target};
+    \node[anchor=south,text width=3.0cm,align=center,font=\fontsize{10}{12}\selectfont\bfseries,text=reportgreen!85!black] at ([yshift=0.18cm]c\i.south) {\ficon[reportgreen!85!black]{check-circle}\enspace\res};
+  }
+  \foreach \i/\j in {0/1,1/2,2/3} \draw[flow] (c\i.east) -- (c\j.west);
+\end{tikzpicture}

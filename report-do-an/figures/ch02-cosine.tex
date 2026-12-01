@@ -1,0 +1,25 @@
+\begin{tikzpicture}[scale=2.6]
+  \draw[reportgray!40] (-1.08,0) -- (1.18,0);
+  \draw[reportgray!40] (0,-0.08) -- (0,1.12);
+  \draw[reportgray!55,densely dashed] (1,0) arc (0:180:1);
+  % Hướng truy vấn
+  \draw[flow,draw=reportamber,line width=0.9pt] (0,0) -- (1,0) node[below,yshift=-1pt,text=reportamber!90!black] {$\widehat{\mathbf z}$};
+  % Ba vectơ ảnh
+  \draw[flow,draw=reportgreen] (0,0) -- (0.8,0.6) node[right,xshift=1pt] {A};
+  \draw[flow,draw=reportblue] (0,0) -- (0.6,0.8) node[above right,xshift=-2pt] {B};
+  \draw[flow,draw=reportgray] (0,0) -- (-0.6,0.8) node[above left,xshift=2pt] {C};
+  % Hình chiếu lên hướng truy vấn
+  \draw[reportgreen,densely dotted] (0.8,0.6) -- (0.8,0);
+  \draw[reportblue,densely dotted] (0.6,0.8) -- (0.6,0);
+  \draw[reportgray,densely dotted] (-0.6,0.8) -- (-0.6,0);
+  \node[below,small] at (0,0) {$O$};
+  % Bảng giá trị
+  \node[anchor=west,align=left] at (1.42,0.55) {%
+    \renewcommand{\arraystretch}{1.25}%
+    \begin{tabular}{@{}lcc@{}}
+      Vectơ & Tọa độ & Cosine với $\widehat{\mathbf z}$\\\hline
+      A & $(0{,}8;\ 0{,}6)$ & $\phantom{-}0{,}8$\\
+      B & $(0{,}6;\ 0{,}8)$ & $\phantom{-}0{,}6$\\
+      C & $(-0{,}6;\ 0{,}8)$ & $-0{,}6$\\
+    \end{tabular}};
+\end{tikzpicture}

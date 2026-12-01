@@ -1,0 +1,15 @@
+\begin{tikzpicture}[x=0.93cm,y=1cm]
+  \tikzset{st/.style={text width=2.45cm,minimum height=1.2cm}}
+  \node[boxn,st] (idle) at (0,0) {\ficon[icongray]{keyboard}\enspace Chờ nhập\\yêu cầu};
+  \node[box,st] (load) at (3.8,0) {\ficon{hourglass-half}\enspace Đang xử lý};
+  \node[boxg,st] (done) at (9.2,1.7) {\ficon[icongreen]{check-circle}\enspace Hoàn tất};
+  \node[boxn,st] (stop) at (9.2,0) {\ficon[icongray]{stop-circle}\enspace Đã dừng};
+  \node[boxa,st] (err) at (9.2,-1.7) {\ficon[iconamber]{exclamation-triangle}\enspace Có lỗi};
+  \node[boxn,st] (coll) at (13.4,1.7) {\ficon[icongray]{compress-alt}\enspace Thu gọn};
+  \draw[flow] (idle) -- node[note,above] {gửi} (load);
+  \draw[flow] (load.east) -- (5.75,0) |- node[note,above,pos=0.75] {có kết quả} (done.west);
+  \draw[flow] (load.east) -- node[note,above,pos=0.68] {dừng} (stop.west);
+  \draw[flow] (5.75,0) |- node[note,below,pos=0.75] {lỗi} (err.west);
+  \draw[flow] (done) -- node[note,above] {lượt mới} (coll);
+  \draw[flowd] (err.south) -- ++(0,-0.55) -| node[note,below,pos=0.25] {thử lại} (load.south);
+\end{tikzpicture}

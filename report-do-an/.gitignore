@@ -1,0 +1,4 @@
+/build/
+*.log
+# Ảnh chụp giao diện chứa khung hình của bộ dữ liệu AIC 2026, không phân phối lại
+/figures/screens/

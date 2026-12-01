@@ -1,0 +1,18 @@
+\begin{tikzpicture}[x=1.15cm,y=0.95cm]
+  \foreach \j in {1,2,3} \node at (\j,3.75) {$q_{\j}$};
+  \foreach \i in {1,2,3} {
+    \node at (0.25,{4-\i}) {$I_{\i}$};
+    \foreach \j in {1,2,3} {
+      \ifnum\i=\j
+        \node[draw=reportgreen,fill=reportgreen!16,minimum width=0.95cm,minimum height=0.72cm,rounded corners=2pt] at (\j,{4-\i}) {$+1$};
+      \else
+        \node[draw=reportgray!55,fill=reportgray!6,minimum width=0.95cm,minimum height=0.72cm,rounded corners=2pt] at (\j,{4-\i}) {$-1$};
+      \fi
+    }
+  }
+  \node[anchor=west,align=left,text width=6.6cm] at (4.0,2.0) {%
+    Mỗi ô là một cặp ảnh $I_i$ và văn bản $q_j$ trong lô.\\[4pt]
+    \tikz\node[draw=reportgreen,fill=reportgreen!16,rounded corners=1pt,minimum size=0.3cm]{};\ \ $y_{ij}=+1$: cặp tương ứng\\[2pt]
+    \tikz\node[draw=reportgray!55,fill=reportgray!6,rounded corners=1pt,minimum size=0.3cm]{};\ \ $y_{ij}=-1$: cặp dùng làm mẫu âm\\[4pt]
+    Mất mát được tính độc lập trên từng ô.};
+\end{tikzpicture}

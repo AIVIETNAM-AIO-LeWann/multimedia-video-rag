@@ -113,3 +113,8 @@ def test_login_cookie_opens_the_api_and_logout_closes_it(server) -> None:
 
 def test_non_object_login_body_is_a_client_error(server) -> None:
     assert call(server, "POST", "/api/login", [1, 2])[0] == 400
+
+
+def test_oversized_body_is_refused_before_anything_else(server) -> None:
+    body = {"query": "x" * 12_000_001}  # above MAX_BODY of serve_ui.py
+    assert call(server, "POST", "/api/search", body)[0] == 413

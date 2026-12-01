@@ -1,0 +1,21 @@
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % Năm thành phần, cách đều 3,1 cm; đường đời kéo xuống dưới
+  \foreach \x/\name/\st/\ic/\icol [count=\k] in {0/Trình duyệt/boxa/desktop/iconamber,3.1/Máy chủ/box/server/iconblue,6.2/Đệm truy vấn/boxn/memory/icongray,9.3/Dịch vụ mã hóa/boxa/cloud/iconamber,12.4/Bộ truy hồi/box/search/iconblue} {
+    \node[\st,small,text width=2.45cm,minimum height=1.25cm] (h\k) at (\x,0.4) {{\fontsize{14}{14}\selectfont\ficon[\icol]{\ic}}\\[2pt]\name};
+    \draw[reportgray!55,densely dashed] (h\k.south) -- (\x,-8.05);
+  }
+  \def\msg#1#2#3#4{\draw[flow] (#1,#3) -- node[small,above,fill=white,inner sep=1.5pt] {#4} (#2,#3);}
+  \def\ret#1#2#3#4{\draw[flowd] (#1,#3) -- node[small,above,fill=white,inner sep=1.5pt] {#4} (#2,#3);}
+  \msg{0}{3.1}{-1.0}{\texttt{POST /api/search}}
+  \msg{3.1}{6.2}{-1.75}{tra vectơ các đoạn}
+  \ret{6.2}{3.1}{-2.5}{thiếu vectơ}
+  % Khối chỉ xảy ra khi thiếu vectơ
+  \draw[reportamber!80,rounded corners=3pt] (2.55,-2.9) rectangle (9.85,-5.15);
+  \node[small,anchor=north west,text=reportamber!90!black,fill=white,inner sep=1.5pt] at (2.65,-3.0) {chỉ khi đệm còn thiếu};
+  \msg{3.1}{9.3}{-3.95}{\texttt{POST /encode}}
+  \ret{9.3}{3.1}{-4.65}{vectơ và thông tin mô hình}
+  \msg{3.1}{6.2}{-5.6}{kiểm tra, lưu bổ sung}
+  \msg{3.1}{12.4}{-6.3}{tìm khoảnh khắc}
+  \ret{12.4}{3.1}{-7.0}{ứng viên xếp hạng}
+  \ret{3.1}{0}{-7.7}{kết quả JSON}
+\end{tikzpicture}

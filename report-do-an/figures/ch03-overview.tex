@@ -1,0 +1,27 @@
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \tikzset{ov/.style={text width=2.85cm,minimum height=2.0cm}}
+  % Giai đoạn chuẩn bị (ngoại tuyến)
+  \node[boxn,ov] (v) at (0,3.0) {\topicon[icongray]{film}Kho video\\873 video};
+  \node[box,ov] (sb) at (3.75,3.0) {\topicon{cut}Phát hiện\\cảnh quay};
+  \node[box,ov] (kf) at (7.5,3.0) {\topicon{images}Chọn khung hình\\đại diện};
+  \node[box,ov] (ft) at (11.25,3.0) {\topicon{microchip}Trích đặc trưng\\SigLIP 2, BEiT-3};
+  \node[boxg,ov] (ix) at (11.25,0.5) {\topicon[icongreen]{database}Chỉ mục\\đã đồng bộ};
+  \draw[flow] (v) -- (sb); \draw[flow] (sb) -- (kf); \draw[flow] (kf) -- (ft); \draw[flow] (ft) -- (ix);
+  % Giai đoạn truy hồi (trực tuyến)
+  \node[boxa,ov] (q) at (0,-2.0) {\topicon[iconamber]{keyboard}Truy vấn và\\các phần};
+  \node[box,ov] (en) at (3.75,-2.0) {\topicon{language}Mã hóa\\văn bản};
+  \node[box,ov] (sc) at (7.5,-2.0) {\topicon{calculator}Chấm điểm\\và kết hợp};
+  \node[box,ov] (mo) at (11.25,-2.0) {\topicon{project-diagram}Tạo ứng viên\\và căn chỉnh};
+  \node[boxg,ov] (rk) at (11.25,-4.75) {\topicon[icongreen]{list-ol}Khoảnh khắc\\xếp hạng};
+  \node[boxa,ov] (us) at (5.6,-4.75) {\topicon[iconamber]{user}Người dùng quan\\sát, tinh chỉnh};
+  \draw[flow] (q) -- (en); \draw[flow] (en) -- (sc); \draw[flow] (sc) -- (mo); \draw[flow] (mo) -- (rk);
+  \draw[flow] (ix.west) -| (sc.north);
+  \draw[flow] (rk) -- (us);
+  \draw[flowd] (us.west) -| node[note,pos=0.25,above] {yêu cầu tiếp theo} (q.south);
+  \begin{scope}[on background layer]
+    \node[group,fit=(v)(sb)(kf)(ft),inner sep=0.25cm] (g1) {};
+    \node[group,fit=(q)(en)(sc)(mo)(rk)(us),inner sep=0.25cm] (g2) {};
+  \end{scope}
+  \node[glabel,anchor=south west] at (g1.north west) {Giai đoạn chuẩn bị (thực hiện một lần)};
+  \node[glabel,anchor=north west] at (g2.south west) {Giai đoạn truy hồi (mỗi yêu cầu tìm kiếm)};
+\end{tikzpicture}

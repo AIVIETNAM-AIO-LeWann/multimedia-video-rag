@@ -1,0 +1,22 @@
+\begin{tikzpicture}[x=0.98cm]
+  % Đầu vào
+  \node[boxa,text width=4.0cm,align=left,minimum height=2.3cm] (q) at (0,0)
+    {\ficon[iconamber]{keyboard}\enspace\textbf{Mô tả cần tìm}\\[3pt]\textit{``A woman opens a door, then she walks into a kitchen.''}};
+  % Hệ thống
+  \node[box,text width=2.9cm,minimum height=2.3cm] (k) at (4.55,0)
+    {\topicon{search}\textbf{Kairos}\\[3pt]đối sánh nội dung\\và tổ chức theo thời gian};
+  \draw[flow] (q) -- (k);
+  % Đầu ra: danh sách khoảnh khắc trên trục thời gian của từng video
+  \def\xa{7.15}\def\xb{11.95}
+  \node[glabel,anchor=south west] at (\xa,1.25) {Danh sách khoảnh khắc được xếp hạng};
+  \foreach \i/\name/\a/\b in {1/Video A/1.10/2.15,2/Video B/2.95/3.65,3/Video C/0.45/1.55} {
+    \pgfmathsetmacro{\y}{0.62-(\i-1)*0.82}
+    \node[small,anchor=east] at (\xa-0.08,\y) {\#\i};
+    \node[small,anchor=west,text=reportgray] at (\xa,\y+0.30) {\name};
+    \draw[draw=reportgray!45,fill=reportgray!8,rounded corners=1pt] (\xa,\y-0.11) rectangle (\xb,\y+0.11);
+    \draw[draw=reportgreen,fill=reportgreen!45,rounded corners=1pt] ({\xa+\a},\y-0.11) rectangle ({\xa+\b},\y+0.11);
+  }
+  \draw[flow] (k.east) -- (\xa-0.55,0 |- k.east);
+  \node[note,anchor=north west,text width=5.1cm,align=left] at (\xa-0.45,-1.33)
+    {Vạch đậm: khoảng thời gian được đề xuất trong từng video};
+\end{tikzpicture}

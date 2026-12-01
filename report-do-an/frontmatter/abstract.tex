@@ -1,0 +1,10 @@
+\section*{TÓM TẮT}
+\phantomsection\addcontentsline{toc}{frontentry}{Tóm tắt}
+Đồ án nghiên cứu và xây dựng Kairos, một hệ thống truy hồi khoảnh khắc video dựa trên mô tả ngôn ngữ tự nhiên, vận hành trên kho dữ liệu của cuộc thi AI Challenge TP. Hồ Chí Minh 2026 gồm 873 video với tổng thời lượng khoảng $130{,}6$ giờ. Với một câu mô tả tiếng Anh, hệ thống phải xác định đồng thời video chứa nội dung được mô tả và khoảng thời gian tương ứng trong video đó. Phạm vi của đồ án giới hạn ở đặc trưng ảnh trích từ khung hình đại diện bằng hai mô hình thị giác và ngôn ngữ SigLIP 2 và BEiT-3; lời thoại, chữ trên màn hình và nhận dạng đối tượng không được sử dụng.
+
+Kế thừa bộ khung của hai hệ thống truy hồi khoảnh khắc tương tác đã công bố, đồ án thay các bước kinh nghiệm bằng những quy tắc được định nghĩa tường minh. Điểm tương đồng của hai mô hình được chuẩn hóa theo phân bố trên toàn kho rồi kết hợp thành một điểm bằng chứng chung. Các cảnh quay liên tiếp có điểm vượt một ngưỡng nhiễu phụ thuộc số cảnh của video được gộp thành khoảnh khắc ứng viên, và mỗi ứng viên được xếp hạng có xét mức tương phản với vùng lân cận. Với mô tả gồm nhiều diễn biến, quy hoạch động căn chỉnh các phần của câu với các cảnh quay theo đúng thứ tự trên toàn kho, sau đó ranh giới khoảnh khắc được tinh chỉnh ở mức khung hình. Hệ thống còn hỗ trợ tìm cảnh tương tự, tìm bằng ảnh, tìm quanh một khung hình mốc và phản hồi liên quan theo mô hình Bayes.
+
+Kairos được hiện thực thành một ứng dụng web gồm máy chủ cục bộ, giao diện người dùng và dịch vụ mã hóa truy vấn chạy trên GPU từ xa, có bộ nhớ đệm vectơ truy vấn và cơ chế đăng nhập. Trên chỉ mục $335\,477$ khung hình đại diện, toàn bộ $406$ trường hợp kiểm thử tự động và $33$ kịch bản kiểm thử đầu cuối đều đạt, và mọi thao tác phía máy chủ hoàn tất dưới $0{,}35$ giây ở phân vị 95. Đồ án chưa đo chất lượng truy hồi trên một tập truy vấn có nhãn; việc đánh giá định lượng này là hướng phát triển trực tiếp được đề xuất.
+
+\medskip
+\noindent\textbf{Từ khóa:} truy hồi khoảnh khắc video, truy hồi đa phương thức, SigLIP 2, BEiT-3, quy hoạch động, tìm kiếm tương tác.

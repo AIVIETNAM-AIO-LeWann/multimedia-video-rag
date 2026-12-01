@@ -61,7 +61,7 @@ def bayes_feedback(
 ) -> np.ndarray:
     """``evidence`` updated by the feedback of ``rounds``.
 
-    Keyframes outside the pool get the minimum of ``evidence``.
+    Keyframes outside the pool score below every pool keyframe.
 
     ``rounds``: dicts with ``liked`` (rows the user marked) and ``shown`` (rows displayed).
     """
@@ -87,6 +87,9 @@ def bayes_feedback(
         log_den = peak[:, 0] + np.log(np.exp(logits - peak).sum(axis=1))
         for p in liked:
             log_prior += logits[:, shown.index(p)] - log_den
-    updated = np.full(n, evidence.min(), dtype=np.float32)
-    updated[top] = evidence[top] + log_prior.astype(np.float32)
+    pooled = evidence[top] + log_prior.astype(np.float32)
+    # The log prior can push pool keyframes below the old minimum; keyframes outside the pool
+    # must still rank last, or the whole corpus ties and the first video wins.
+    updated = np.full(n, float(pooled.min()) - 1.0, dtype=np.float32)
+    updated[top] = pooled
     return updated

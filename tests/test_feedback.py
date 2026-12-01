@@ -64,6 +64,21 @@ def test_the_encoder_weight_selects_whose_distances_count(two_looks):
     assert not beit3[1:5].min() > beit3[6:10].max()
 
 
+def test_keyframes_outside_the_pool_stay_below_a_strongly_penalised_pool(two_looks):
+    matrices, evidence = two_looks
+    evidence = evidence.copy()
+    evidence[10:] = -1.0 - 1e-3 * np.arange(N - 10)  # distinct, so the pool is well defined
+    # Two liked items that look different: every pool keyframe is far from one of them, so the
+    # log prior drags the whole pool below the corpus minimum. Before the fix the corpus then
+    # tied at that minimum.
+    rounds = [{"liked": [0, 5], "shown": [0, 5, 10, 11]}]
+    out = bayes_feedback(matrices, evidence, rounds, pool=20, sigma=0.02)
+    pool = np.argsort(-evidence)[:20]
+    outside = np.setdiff1d(np.arange(N), pool)
+    assert out[pool].min() < evidence.min()  # the case that broke
+    assert out[outside].max() < out[pool].min()
+
+
 def test_check_rounds_validates():
     assert check_rounds([{"liked": [3, 3, 1], "shown": [2]}], 10) == [([1, 3], [1, 2, 3])]
     with pytest.raises(ValueError, match="rows must be"):

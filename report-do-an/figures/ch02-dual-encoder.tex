@@ -1,0 +1,24 @@
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \tikzset{de/.style={text width=2.55cm,minimum height=1.75cm}}
+  % Nhánh ảnh: tính trước và lưu lại
+  \node[boxn,de] (img) at (0,1.3) {\topicon[icongray]{image}Khung hình\\đại diện $I$};
+  \node[box,de] (fe) at (3.35,1.3) {\topicon{microchip}Bộ mã hóa ảnh\\$f_e$};
+  \node[box,de] (nx) at (6.7,1.3) {\topicon{compress-arrows-alt}Chuẩn hóa $L_2$\\$\widehat{\mathbf x}_e$};
+  % Nhánh văn bản: tính khi có truy vấn
+  \node[boxa,de] (txt) at (0,-1.3) {\topicon[iconamber]{keyboard}Truy vấn\\$q$};
+  \node[box,de] (ge) at (3.35,-1.3) {\topicon{microchip}Bộ mã hóa\\văn bản $g_e$};
+  \node[box,de] (nz) at (6.7,-1.3) {\topicon{compress-arrows-alt}Chuẩn hóa $L_2$\\$\widehat{\mathbf z}_e$};
+  % Đối sánh
+  \node[boxg,text width=2.5cm,minimum height=1.9cm] (s) at (10.55,0) {\topicon[icongreen]{bullseye}Tích vô hướng\\$s_e=\widehat{\mathbf x}_e^{\top}\widehat{\mathbf z}_e$};
+  \draw[flow] (img) -- (fe);  \draw[flow] (fe) -- (nx);
+  \draw[flow] (txt) -- (ge);  \draw[flow] (ge) -- (nz);
+  \draw[flow] (nx.east) -- ++(0.55,0) |- ([yshift=0.35cm]s.west);
+  \draw[flow] (nz.east) -- ++(0.55,0) |- ([yshift=-0.35cm]s.west);
+  % Nhóm giai đoạn
+  \begin{scope}[on background layer]
+    \node[group,fit=(img)(fe)(nx),inner sep=0.22cm] (g1) {};
+    \node[group,fit=(txt)(ge)(nz),inner sep=0.22cm] (g2) {};
+  \end{scope}
+  \node[glabel,anchor=south west] at (g1.north west) {Tính trước một lần cho toàn kho, lưu trong chỉ mục};
+  \node[glabel,anchor=north west] at (g2.south west) {Tính khi người dùng gửi truy vấn};
+\end{tikzpicture}

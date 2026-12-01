@@ -1,0 +1,25 @@
+\begin{tikzpicture}[x=1.25cm,y=1.05cm]
+  % Vùng ba cảnh của ứng viên
+  \fill[reportblue!6] (-0.5,0) rectangle (3.5,3.1);
+  \fill[reportgray!7] (3.5,0) rectangle (6.5,3.1);
+  \fill[reportblue!6] (6.5,0) rectangle (9.5,3.1);
+  \node[glabel] at (1.5,3.4) {cảnh đầu $a_m$};
+  \node[glabel] at (5,3.4) {cảnh giữa};
+  \node[glabel] at (8,3.4) {cảnh cuối $b_m$};
+  \draw[reportgray] (-1.3,0) -- (10.3,0);
+  \node[small,anchor=north east,text=reportgray] at (10.3,-0.5) {khung hình đại diện theo thời gian};
+  % Đường điểm bằng chứng E_i(q)
+  \draw[reportblue!85,line width=0.8pt]
+    (-1,0.1) -- (0,0.2) -- (1,0.4) -- (2,1.4) -- (3,1.6) -- (4,2.0) -- (5,2.6) -- (6,2.3) -- (7,2.1) -- (8,0.9) -- (9,0.7) -- (10,0.6);
+  \foreach \x/\y in {-1/0.1,10/0.6} \fill[reportgray!70] (\x,\y) circle (2pt);
+  \foreach \x/\y in {0/0.2,1/0.4,2/1.4,3/1.6,4/2.0,5/2.6,6/2.3,7/2.1,8/0.9,9/0.7} \fill[reportblue] (\x,\y) circle (2.2pt);
+  % Các mốc
+  \draw[reportamber,densely dashed,line width=0.8pt] (5,0) -- (5,2.6);
+  \node[small,text=reportamber!90!black,anchor=west] at (5.08,0.55) {ảnh đại diện $p$};
+  \draw[reportgreen,line width=1.1pt] (2,0) -- (2,1.4);
+  \draw[reportgreen,line width=1.1pt] (7,0) -- (7,2.1);
+  \node[small,text=reportgreen!90!black,anchor=north] at (2,-0.08) {$i_{\mathrm{start}}$};
+  \node[small,text=reportgreen!90!black,anchor=north] at (7,-0.08) {$i_{\mathrm{end}}$};
+  \node[note,anchor=west] at (2.08,0.95) {tăng mạnh nhất};
+  \node[note,anchor=west] at (7.08,0.4) {giảm mạnh nhất};
+\end{tikzpicture}

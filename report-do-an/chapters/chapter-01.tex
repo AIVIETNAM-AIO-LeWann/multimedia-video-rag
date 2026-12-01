@@ -1,0 +1,72 @@
+\section{Giới thiệu đề tài}
+\label{ch:introduction}
+
+\subsection{Bối cảnh và động lực}
+\label{sec:intro-context}
+Lượng video được ghi lại và lưu trữ tăng nhanh ở nhiều lĩnh vực như truyền hình, giáo dục và lưu trữ tư liệu. Khi khai thác một kho video lớn, người dùng thường không cần cả tệp mà chỉ cần một đoạn ngắn chứa nội dung cụ thể, chẳng hạn cảnh một người mở cửa bước vào bếp hay khoảnh khắc một phát thanh viên giới thiệu bản tin. Điều họ nhớ được thường là hình ảnh của sự việc, còn tên tệp, thời điểm phát sóng hay vị trí trên dòng thời gian thì hiếm khi được biết trước. Tìm theo tên tệp và siêu dữ liệu vì vậy không đáp ứng được nhu cầu này, trong khi xem lần lượt từng video lại tốn rất nhiều thời gian.
+
+Bài toán đặt ra được gọi là truy hồi khoảnh khắc video trên kho (\textit{video corpus moment retrieval}): từ một mô tả bằng ngôn ngữ tự nhiên, hệ thống phải chọn đúng video trong kho và định vị đoạn thời gian chứa nội dung được mô tả~\cite{lei2020tvr}. Bài toán này khó hơn việc xác định khoảnh khắc trong một video cho trước~\cite{gao2017tall}, vì hai nhiệm vụ chọn video và định vị đoạn diễn ra đồng thời trên hàng trăm giờ nội dung. Một kết quả hữu ích cần chỉ rõ video, khoảng thời gian và hình ảnh minh chứng để người dùng xác nhận nhanh, như minh họa trong \hyperref[fig:intro-task]{Hình~\ref*{fig:intro-task}}.
+
+\begin{figure}[htbp]
+\centering
+\input{figures/ch01-task}
+\caption{Đầu vào và đầu ra của bài toán truy hồi khoảnh khắc video trên kho}
+\label{fig:intro-task}
+\end{figure}
+
+Một hướng tiếp cận hiệu quả về chi phí là biểu diễn mỗi video bằng tập khung hình đại diện, rồi dùng các mô hình thị giác và ngôn ngữ để đưa ảnh và văn bản vào cùng một không gian vectơ~\cite{radford2021clip,zhai2023siglip}. Đặc trưng ảnh chỉ cần tính một lần cho toàn kho; khi có truy vấn, hệ thống chỉ mã hóa câu mô tả và so sánh với các vectơ đã lưu. Tuy nhiên, cách làm này để lại ba khó khăn. Thứ nhất, điểm tương đồng được tính trên từng ảnh riêng lẻ, nên chưa phản ánh được diễn biến kéo dài hay thứ tự trước sau mà câu mô tả nêu ra. Thứ hai, các khung hình liên tiếp của cùng một cảnh thường có điểm gần nhau và chiếm phần lớn đầu danh sách, làm khuất những đoạn liên quan khác. Thứ ba, mô tả ban đầu của người dùng thường chưa đủ chi tiết để phân biệt các cảnh giống nhau, nên quá trình tìm kiếm cần cho phép quan sát và điều chỉnh qua nhiều lượt. Kinh nghiệm từ các cuộc thi tìm kiếm video tương tác cho thấy sự phối hợp giữa người dùng và hệ thống đóng vai trò quyết định đối với hiệu quả tìm kiếm~\cite{rossetto2021vbs}.
+
+Đồ án được thực hiện trên kho dữ liệu của cuộc thi AI Challenge TP.~Hồ Chí Minh 2026 (gọi tắt là AIC 2026), gồm các video tin tức và chương trình truyền hình tiếng Việt. Hai hệ thống của Tran và cộng sự~\cite{tran2025unified} và Nguyen-Nhu và cộng sự~\cite{nguyennhu2025grab} là điểm xuất phát của đề tài. Cả hai cùng xây dựng một bộ khung gồm phát hiện cảnh quay, chọn khung hình đại diện, trích đặc trưng bằng mô hình thị giác và ngôn ngữ, tìm kiếm theo thời gian và tương tác với người dùng. Tuy vậy, nhiều tham số quan trọng trong hai công trình chưa được công bố đầy đủ và các bước kết hợp điểm, sắp xếp lại hay tìm ranh giới chủ yếu dựa trên quy tắc kinh nghiệm. Đồ án kế thừa bộ khung này và thay từng bước kinh nghiệm bằng một quy tắc được định nghĩa rõ, có thể kiểm tra và tái lập. Hệ thống thu được được đặt tên là Kairos, theo từ Hy Lạp chỉ ``thời điểm thích hợp''.
+
+\subsection{Mục tiêu và phạm vi}
+\label{sec:intro-scope}
+\subsubsection{Mục tiêu}
+Mục tiêu tổng quát của đồ án là xây dựng hoàn chỉnh Kairos, một hệ thống truy hồi khoảnh khắc video trên kho AIC 2026 dựa trên mô tả văn bản, chỉ sử dụng đặc trưng ảnh của hai mô hình SigLIP~2~\cite{tschannen2025siglip2} và BEiT-3~\cite{wang2023beit3}. Mục tiêu này được cụ thể hóa thành bốn nhóm yêu cầu.
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=4pt]
+  \item \textbf{Dữ liệu.} Tổ chức khung hình đại diện, đặc trưng của hai mô hình và thông tin thời gian thành một chỉ mục thống nhất. Mỗi kết quả phải truy ngược được về đúng video, đúng thời điểm và đúng cặp vectơ đã dùng để tính điểm.
+  \item \textbf{Phương pháp.} Kết hợp điểm của hai mô hình, gom các khung hình liên quan thành khoảnh khắc theo cảnh quay, căn chỉnh những mô tả gồm nhiều cảnh theo đúng thứ tự và ước lượng ranh giới thời gian cho từng kết quả.
+  \item \textbf{Tương tác.} Cho phép người dùng kiểm tra vùng lân cận của một kết quả, tìm cảnh tương tự từ một ảnh, tìm lại quanh một mốc đã chọn và tinh chỉnh danh sách bằng phản hồi trực tiếp.
+  \item \textbf{Hệ thống.} Hiện thực máy chủ, giao diện web, dịch vụ mã hóa chạy trên GPU từ xa, bộ nhớ đệm vectơ truy vấn và cơ chế đăng nhập, đủ để vận hành ổn định trên một máy tính cá nhân.
+\end{enumerate}
+
+\subsubsection{Phạm vi và giới hạn}
+Phạm vi của đồ án được xác định theo nguồn bằng chứng, ngôn ngữ truy vấn, nhiệm vụ hỗ trợ và mức độ đánh giá, như tổng hợp trong \hyperref[tab:intro-scope]{Bảng~\ref*{tab:intro-scope}}.
+
+\begin{table}[htbp]
+\centering
+\caption{Phạm vi thực hiện của đồ án}
+\label{tab:intro-scope}
+{\tabfont
+\begin{tabularx}{\linewidth}{|P{2.6cm}|Y|Y|}
+\hline
+\rowcolor{tablehead}\thead{Khía cạnh} & \thead{Trong phạm vi} & \thead{Ngoài phạm vi} \\
+\hline
+Dữ liệu & 873 video của AIC 2026, khoảng 130 giờ & Video ngoài kho đã xử lý \\
+Bằng chứng & Đặc trưng ảnh SigLIP 2 và BEiT-3 của khung hình đại diện & Nhận dạng chữ, nhận dạng tiếng nói, mô tả ảnh tự động, phát hiện đối tượng \\
+Truy vấn & Mô tả bằng tiếng Anh; ảnh do người dùng tải lên & Dịch tự động bên trong hệ thống \\
+Nhiệm vụ & Tìm nội dung đã biết (KIS) và tìm cảnh để trả lời câu hỏi (QA) & Theo dõi sự kiện (TRAKE), tự động sinh đáp án \\
+Mô hình & Trọng số đã huấn luyện sẵn & Huấn luyện hoặc tinh chỉnh lại mô hình \\
+Đánh giá & Kiểm thử chức năng, tính nhất quán dữ liệu và vận hành & Đo chất lượng truy hồi trên tập truy vấn có nhãn \\
+Triển khai & Một máy cục bộ, một tài khoản quản trị & Dịch vụ công khai cho nhiều người dùng \\
+\hline
+\end{tabularx}}
+\end{table}
+
+Hệ thống tiếp nhận mô tả bằng tiếng Anh vì hai lý do. BEiT-3 được tinh chỉnh cho truy hồi trên tập COCO~\cite{lin2014coco} gồm các chú thích tiếng Anh, và bộ tách cảnh theo luật của Kairos nhận diện các từ nối chỉ thứ tự trong tiếng Anh. Các câu hỏi gốc của AIC 2026 viết bằng tiếng Việt vì thế được chuyển sang tiếng Anh ở bước chuẩn bị truy vấn, với yêu cầu giữ nguyên mọi chi tiết có thể quan sát được và không thêm thông tin mới.
+
+Vì chỉ dùng đặc trưng ảnh, Kairos tìm được những nội dung nhìn thấy trong khung hình đại diện. Các yêu cầu chỉ giải đáp được bằng âm thanh, lời thoại hoặc chữ viết trên màn hình nằm ngoài khả năng của hệ thống. Ranh giới thời gian trả về là ước lượng phục vụ điều hướng, độ phân giải của nó bị giới hạn bởi khoảng cách giữa hai khung hình đại diện liên tiếp. Cuối cùng, là một đồ án cơ sở ngành, đề tài tập trung vào việc xây dựng hệ thống hoàn chỉnh và kiểm thử hành vi của các thành phần; việc đo định lượng chất lượng truy hồi cần một tập truy vấn có nhãn đầy đủ và được để lại cho hướng phát triển tiếp theo.
+
+\subsection{Đóng góp chính}
+\label{sec:intro-contrib}
+Trong phạm vi trên, đồ án có các đóng góp sau.
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt,topsep=4pt]
+  \item Xây dựng chỉ mục đồng bộ cho 335\,477 khung hình đại diện của 873 video, trong đó mỗi khung hình được định danh theo video và chỉ số khung gốc, và tập định danh của hai nguồn đặc trưng được kiểm tra khớp chính xác trước khi đưa vào sử dụng.
+  \item Đề xuất một quy trình truy hồi khoảnh khắc chỉ dựa trên đặc trưng ảnh: chuẩn hóa và kết hợp điểm của hai mô hình trên toàn kho, tạo khoảnh khắc theo cảnh quay với ngưỡng phụ thuộc độ dài video, căn chỉnh mô tả nhiều cảnh bằng quy hoạch động và tinh chỉnh ranh giới thời gian.
+  \item Tích hợp ba cơ chế tương tác vào cùng quy trình: tìm cảnh tương tự từ ảnh trong kho hoặc ảnh tải lên, tìm quanh một mốc do người dùng chọn và xếp hạng lại theo phản hồi trực tiếp.
+  \item Hiện thực Kairos thành một ứng dụng web hoàn chỉnh có đăng nhập, bộ nhớ đệm vectơ truy vấn cho phép làm việc khi không kết nối dịch vụ mã hóa, cùng bộ kiểm thử tự động cho các thành phần chính.
+\end{enumerate}
+
+\subsection{Cấu trúc báo cáo}
+Báo cáo gồm sáu chương. \hyperref[ch:introduction]{Chương~\ref*{ch:introduction}} trình bày bối cảnh, mục tiêu, phạm vi và đóng góp của đồ án. \hyperref[ch:background]{Chương~\ref*{ch:background}} giới thiệu cơ sở lý thuyết về truy hồi khoảnh khắc, biểu diễn ảnh và văn bản, hai mô hình SigLIP 2 và BEiT-3, đồng thời phân tích các công trình liên quan. \hyperref[sec:method]{Chương~\ref*{sec:method}} mô tả phương pháp truy hồi, từ chuẩn bị dữ liệu đến tạo, xếp hạng và tinh chỉnh khoảnh khắc. \hyperref[sec:implementation]{Chương~\ref*{sec:implementation}} trình bày thiết kế và hiện thực hệ thống Kairos. \hyperref[sec:verification]{Chương~\ref*{sec:verification}} trình bày kiểm thử và kết quả vận hành. \hyperref[sec:conclusion]{Chương~\ref*{sec:conclusion}} tổng kết những gì đã đạt được, các hạn chế và hướng phát triển.

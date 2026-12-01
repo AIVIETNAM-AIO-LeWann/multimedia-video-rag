@@ -1,0 +1,25 @@
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \tikzset{arch/.style={text width=2.6cm}}
+  % Trình duyệt
+  \node[boxa,arch,text width=2.4cm] (ui) at (-0.6,1.6) {\topicon[iconamber]{desktop}\textbf{Trình duyệt}\\giao diện web};
+  % Máy chủ cục bộ
+  \node[box,arch] (http) at (4.0,1.6) {\topicon{shield-alt}Máy chủ HTTP\\và xác thực};
+  \node[box,arch] (app) at (4.0,-0.95) {\topicon{random}Bộ điều phối\\yêu cầu};
+  \node[box,arch] (ret) at (4.0,-3.5) {\topicon{search}Bộ truy hồi\\khoảnh khắc};
+  \node[boxn,arch] (qc) at (7.55,-0.95) {\topicon[icongray]{memory}Bộ nhớ đệm\\vectơ truy vấn};
+  \node[boxg,arch] (data) at (7.55,-3.5) {\topicon[icongreen]{database}Chỉ mục, ảnh\\và siêu dữ liệu};
+  % Dịch vụ mã hóa từ xa
+  \node[boxa,arch,text width=3.0cm] (enc) at (11.75,-0.95) {\topicon[iconamber]{cloud}\textbf{Dịch vụ mã hóa}\\SigLIP 2, BEiT-3};
+  \draw[flow,{Latex[length=2.2mm,width=1.7mm]}-{Latex[length=2.2mm,width=1.7mm]}] (ui) -- (http);
+  \draw[flow] (http) -- (app);
+  \draw[flow] (app) -- (ret);
+  \draw[flow] (app) -- (qc);
+  \draw[flow] (ret) -- (data);
+  \draw[flow,{Latex[length=2.2mm,width=1.7mm]}-{Latex[length=2.2mm,width=1.7mm]}] (qc) -- (enc);
+  \begin{scope}[on background layer]
+    \node[group,fit=(http)(app)(ret)(qc)(data),inner sep=0.3cm] (srv) {};
+  \end{scope}
+  \node[glabel,anchor=south west] at (srv.north west) {Máy cục bộ (Python)};
+  \node[note,anchor=north] at (ui.south) {HTML, CSS, JS};
+  \node[note,anchor=north] at (enc.south) {GPU trên Colab,\\kết nối qua HTTPS};
+\end{tikzpicture}
